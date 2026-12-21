@@ -12,7 +12,7 @@
 # sie werden hier nicht konfiguriert.
 #
 # HTTPS übernimmt der vorhandene Reverse-Proxy der Umgebung: Er leitet
-# https://mailbridge.flc-cloud.de an 127.0.0.1:8080 weiter. Der Dienst selbst
+# https://mailbridge.flc-cloud.de an 127.0.0.1:8085 weiter. Der Dienst selbst
 # ist nur lokal erreichbar.
 #
 # Starten:
@@ -39,8 +39,9 @@ services:
     # Nur lokal erreichbar; von außen geht es über den Reverse-Proxy (HTTPS).
     # Läuft der Proxy selbst als Container, stattdessen beide an ein
     # gemeinsames Docker-Netzwerk hängen und "mail-bridge:8080" als Ziel nehmen.
+    # Host-Port 8085 (8080 ist auf dem Server belegt) → Container-Port 8080.
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8085:8080"
     # Härtung: Der Dienst braucht weder Schreibzugriff noch besondere Rechte.
     read_only: true
     cap_drop: [ALL]

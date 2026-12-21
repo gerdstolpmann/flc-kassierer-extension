@@ -68,7 +68,7 @@ nicht-privilegierter Benutzer.
 Eine fertige Compose-Datei liegt in
 [`doc/mail-bridge-compose.yaml`](../../doc/mail-bridge-compose.yaml). Sie
 startet das veröffentlichte Image, nur lokal erreichbar auf
-`127.0.0.1:8080`; HTTPS übernimmt der vorhandene Reverse-Proxy. Die Anleitung
+`127.0.0.1:8085`; HTTPS übernimmt der vorhandene Reverse-Proxy. Die Anleitung
 steht als Kommentar in der Datei.
 
 ### Fertiges Image aus GitHub Actions
