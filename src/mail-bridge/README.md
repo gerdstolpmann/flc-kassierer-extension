@@ -63,6 +63,14 @@ docker run --rm -p 8080:8080 --env-file .env mail-bridge
 Das Image basiert auf `distroless/static` und läuft ohne Shell als
 nicht-privilegierter Benutzer.
 
+### Docker Compose
+
+Eine fertige Compose-Datei liegt in
+[`doc/mail-bridge-compose.yaml`](../../doc/mail-bridge-compose.yaml). Sie
+startet das veröffentlichte Image und bietet optional Caddy für HTTPS mit
+automatischem Let's-Encrypt-Zertifikat (`--profile https`). Die Anleitung
+steht als Kommentar in der Datei.
+
 ### Fertiges Image aus GitHub Actions
 
 Der Workflow [`.github/workflows/mail-bridge.yml`](../../.github/workflows/mail-bridge.yml)

@@ -1,0 +1,90 @@
+# Docker Compose für den Mail-Dienst (src/mail-bridge).
+#
+# Konfiguration über Umgebungsvariablen, z.B. in einer Datei ".env" im selben
+# Verzeichnis wie diese Datei:
+#
+#   IMAP_ADDR=mx2f6c.netcup.net:993     # Pflicht: IMAP-Server als host:port
+#   IMAP_SECURITY=tls                   # "tls" (Port 993) oder "starttls" (Port 143)
+#   IMAP_MAILBOX=INBOX
+#   MAX_MESSAGES=500
+#   MAIL_BRIDGE_DOMAIN=mailbridge.flc-cloud.de   # nur für Variante B
+#
+# Benutzername und Passwort gibt jeder Benutzer in der Browser-Erweiterung ein;
+# sie werden hier nicht konfiguriert.
+#
+# Der Dienst muss über HTTPS erreichbar sein. Zwei Varianten:
+#
+#   A) HTTPS stellt der Hosting-Anbieter oder ein vorhandener Reverse-Proxy
+#      bereit. Dann nur den Mail-Dienst starten; er lauscht auf
+#      127.0.0.1:8080, der Proxy leitet dorthin weiter:
+#
+#        docker compose -f mail-bridge-compose.yaml up -d
+#
+#   B) Kein Proxy vorhanden: Caddy übernimmt HTTPS mit automatischem
+#      Let's-Encrypt-Zertifikat. Voraussetzung: Der DNS-Eintrag von
+#      MAIL_BRIDGE_DOMAIN zeigt auf den Server, und die Ports 80 und 443 sind
+#      frei und erreichbar.
+#
+#        docker compose -f mail-bridge-compose.yaml --profile https up -d
+#
+# Aktualisieren auf das neueste Image:
+#
+#   docker compose -f mail-bridge-compose.yaml pull
+#   docker compose -f mail-bridge-compose.yaml up -d
+
+name: mail-bridge
+
+services:
+  mail-bridge:
+    image: ghcr.io/gerdstolpmann/flc-kassierer-extension/mail-bridge:latest
+    restart: unless-stopped
+    environment:
+      IMAP_ADDR: ${IMAP_ADDR:?IMAP_ADDR muss gesetzt sein, z.B. mx2f6c.netcup.net:993}
+      IMAP_SECURITY: ${IMAP_SECURITY:-tls}
+      IMAP_MAILBOX: ${IMAP_MAILBOX:-INBOX}
+      MAX_MESSAGES: ${MAX_MESSAGES:-500}
+      LISTEN_ADDR: ":8080"
+    # Nur lokal erreichbar; von außen geht es über HTTPS (Variante A oder B).
+    ports:
+      - "127.0.0.1:8080:8080"
+    # Härtung: Der Dienst braucht weder Schreibzugriff noch besondere Rechte.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Variante B: HTTPS mit Caddy (nur mit "--profile https").
+  caddy:
+    image: caddy:2
+    profiles: [https]
+    restart: unless-stopped
+    command:
+      - caddy
+      - reverse-proxy
+      - --from
+      - ${MAIL_BRIDGE_DOMAIN:-mailbridge.flc-cloud.de}
+      - --to
+      - mail-bridge:8080
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - mail-bridge
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  caddy-data:
+  caddy-config:
