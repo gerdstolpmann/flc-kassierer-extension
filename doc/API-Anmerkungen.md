@@ -15,10 +15,11 @@ setzen.
 ## `invoice`-Endpunkt
 
 Zum Hochladen eines Belegbilds ist wie folgt vorzugehen:
- - Eine neue Rechnung wird als Entwurf erzeugt (isDraft auf true gesetzt),
+ - Eine neue Rechnung wird als Entwurf erzeugt (is_draft auf true gesetzt),
    jedoch noch ohne Belegbild. Der HTTP-Response hat Status 201.
-   Auch für Entwürfe verlangt die API die Felder totalPrice (z.B. 0),
-   description oder invoiceItems, und receiver oder relatedAddress.
+   Auch für Entwürfe verlangt die API die Felder total_price (z.B. 0),
+   description oder invoice_items, und receiver oder related_address.
+   receiver darf nicht leer sein.
    Sonst antwortet sie mit HTTP 400 ("Folgende Felder müssen angegeben
    werden: total_price, invoice_items" bzw. "Mindestens eines der folgenden
    Felder muss angegeben sein: related_address, receiver").
@@ -29,14 +30,17 @@ Zum Hochladen eines Belegbilds ist wie folgt vorzugehen:
    muss auch ein Content-Disposition-Header geschickt werden, z.B.
    `Content-Disposition: name="file"; filename="beleg.pdf"`.
  - Falls gewünscht, kann der Entwurfsmodus nun gelöscht werden. Hierzu einen
-   weiteren PATCH-Request senden, diesmal als JSON-Request, und isDraft
+   weiteren PATCH-Request senden, diesmal als JSON-Request, und is_draft
    auf false setzen.
 
 Hinweise zu Feldnamen und Werten:
- - JSON-Felder werden in camelCase geschrieben (isDraft, isReceipt, …).
-   Unbekannte Felder (z.B. is_draft) ignoriert die API stillschweigend.
+ - JSON-Felder werden in snake_case geschrieben (is_draft, is_receipt,
+   total_price, …). Unbekannte Felder (z.B. isDraft) ignoriert die API
+   stillschweigend. Per curl geprüft; python-easyverein verwendet dagegen
+   camelCase und ist hier nicht maßgeblich.
  - Aufzählungswerte werden klein geschrieben, z.B. "kind": "expense";
    "Expense" wird mit HTTP 400 abgelehnt.
- - Abgeglichen mit der Python-Bibliothek python-easyverein
+ - Das Formularfeld "path" und der Content-Disposition-Header stammen aus
+   der Python-Bibliothek python-easyverein
    (https://github.com/waza-ari/python-easyverein).
 
