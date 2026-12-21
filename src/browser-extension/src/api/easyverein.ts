@@ -21,14 +21,30 @@ export class EasyVereinClient {
     return { Authorization: `Bearer ${this.token}`, ...extra };
   }
 
-  /** Legt einen Rechnungsentwurf (Ausgabe) ohne Belegbild an und gibt die ID zurück. */
-  async createExpenseDraft(): Promise<number> {
+  /**
+   * Legt einen Rechnungsentwurf (Ausgabe) ohne Belegbild an und gibt die ID zurück.
+   *
+   * Die API verlangt auch für Entwürfe einen Gesamtbetrag, eine Beschreibung
+   * oder Rechnungspositionen sowie einen Empfänger oder eine verknüpfte
+   * Adresse. Betrag und Empfänger trägt der Kassierer später in easyVerein ein.
+   */
+  async createExpenseDraft(description: string): Promise<number> {
     const res = await request({
       url: `${BASE_URL}/invoice`,
       method: 'POST',
       headers: this.headers(),
       // Unbekannte Felder ignoriert die API stillschweigend; daher camelCase beachten.
-      body: { kind: 'json', value: { isDraft: true, isReceipt: true, kind: 'expense' } },
+      body: {
+        kind: 'json',
+        value: {
+          isDraft: true,
+          isReceipt: true,
+          kind: 'expense',
+          totalPrice: 0,
+          receiver: '',
+          description,
+        },
+      },
     });
     const id = (res.body as { id?: unknown } | null)?.id;
     if (res.status !== 201 || typeof id !== 'number') {
@@ -63,8 +79,8 @@ export class EasyVereinClient {
   }
 
   /** Rechnungsentwurf anlegen und PDF anhängen. Gibt die Rechnungs-ID zurück. */
-  async uploadExpenseDraft(filename: string, pdf: Uint8Array): Promise<number> {
-    const id = await this.createExpenseDraft();
+  async uploadExpenseDraft(description: string, filename: string, pdf: Uint8Array): Promise<number> {
+    const id = await this.createExpenseDraft(description);
     await this.uploadInvoiceFile(id, filename, pdf);
     return id;
   }
