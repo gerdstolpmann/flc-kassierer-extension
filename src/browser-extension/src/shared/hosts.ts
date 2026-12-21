@@ -26,18 +26,31 @@ export const API_HOSTS: readonly ApiHost[] = [
 export const HOST_PERMISSIONS: string[] = API_HOSTS.map((h) => h.pattern);
 
 /**
+ * Hosts, deren Adresse erst in den Einstellungen festgelegt wird (Mail-Dienst).
+ * Die Berechtigung für den konkreten Host wird beim Speichern angefordert.
+ */
+export const OPTIONAL_HOST_PERMISSIONS: string[] = [
+  'https://*/*',
+  'http://localhost/*',
+  'http://127.0.0.1/*',
+];
+
+/**
  * Prüft, ob eine URL zu einem der Match-Patterns passt.
  * Unterstützt die hier benötigte Teilmenge: Schema, Host (optional mit
  * führendem "*." für Subdomains) und Pfad mit "*" als Platzhalter.
  */
-export function isAllowedUrl(url: string): boolean {
+export function isAllowedUrl(url: string, extraOrigins: string[] = []): boolean {
   let parsed: URL;
   try {
     parsed = new URL(url);
   } catch {
     return false;
   }
-  return API_HOSTS.some((h) => matchesPattern(parsed, h.pattern));
+  return (
+    extraOrigins.includes(parsed.origin) ||
+    API_HOSTS.some((h) => matchesPattern(parsed, h.pattern))
+  );
 }
 
 function matchesPattern(url: URL, pattern: string): boolean {

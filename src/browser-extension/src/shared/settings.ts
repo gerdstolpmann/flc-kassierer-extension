@@ -3,13 +3,14 @@
  * `chrome.storage.local`.
  */
 
-export interface ImapSettings {
-  host: string;
-  port: number;
-  /** TLS direkt beim Verbindungsaufbau (IMAPS, typ. Port 993). */
-  tls: boolean;
-  user: string;
-  password: string;
+/**
+ * Zugang zum Dienst mail-bridge (src/mail-bridge), der das IMAP-Postfach
+ * per HTTP bereitstellt. Die IMAP-Zugangsdaten liegen beim Dienst.
+ */
+export interface MailBridgeSettings {
+  /** Basis-URL, z.B. "https://mail-bridge.example.org". */
+  url: string;
+  token: string;
 }
 
 export interface Settings {
@@ -17,7 +18,7 @@ export interface Settings {
   mollieToken?: string;
   sumupToken?: string;
   easyvereinToken?: string;
-  imap?: ImapSettings;
+  mailBridge?: MailBridgeSettings;
 }
 
 export type TokenKey = 'pretixToken' | 'mollieToken' | 'sumupToken' | 'easyvereinToken';
@@ -34,7 +35,7 @@ const KEYS: (keyof Settings)[] = [
   'mollieToken',
   'sumupToken',
   'easyvereinToken',
-  'imap',
+  'mailBridge',
 ];
 
 export async function loadSettings(): Promise<Settings> {
@@ -50,6 +51,26 @@ export async function clearSetting(key: keyof Settings): Promise<void> {
   await chrome.storage.local.remove(key);
 }
 
-export function isImapConfigured(imap: ImapSettings | undefined): imap is ImapSettings {
-  return !!imap && !!imap.host && !!imap.port && !!imap.user && !!imap.password;
+export function isMailBridgeConfigured(
+  bridge: MailBridgeSettings | undefined,
+): bridge is MailBridgeSettings {
+  return !!bridge && !!bridge.url && !!bridge.token;
+}
+
+/**
+ * Prüft die Basis-URL des Mail-Dienstes und liefert ihren Origin.
+ * Erlaubt ist HTTPS sowie HTTP nur für localhost (Entwicklung).
+ */
+export function mailBridgeOrigin(url: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error(`Ungültige URL: ${url}`);
+  }
+  const local = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+  if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && local)) {
+    throw new Error('Die Adresse des Mail-Dienstes muss mit https:// beginnen.');
+  }
+  return parsed.origin;
 }

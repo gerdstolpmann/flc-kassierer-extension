@@ -65,7 +65,7 @@ src/
     settings.ts           Einstellungen in chrome.storage.local
   api/
     easyverein.ts         easyVerein-Client (Rechnungsentwürfe)
-    mail.ts               Schnittstelle zum Postfach (noch nicht implementiert)
+    mail.ts               Zugriff auf das Postfach über den Dienst mail-bridge
   ui/
     common.css            gemeinsames Design aller Unterseiten
     layout.ts             Kopfzeile/Navigation, Liste der Unterseiten
@@ -93,6 +93,18 @@ dort keine CORS-Einschränkungen.
   bis zu dreimal und beachtet dabei `Retry-After`.
 - Unter Firefox müssen Host-Berechtigungen ggf. vom Benutzer bestätigt werden;
   dafür gibt es auf der Einstellungsseite den Abschnitt „Zugriffsrechte“.
+- Ausnahme: Die Adresse des Mail-Dienstes wird erst in den Einstellungen
+  festgelegt. Das Manifest enthält dafür `optional_host_permissions`; beim
+  Speichern wird die Berechtigung für genau diesen Host angefordert, und der
+  Worker erlaubt zusätzlich diesen Origin.
+
+### E-Mail-Postfach
+
+Browser-Erweiterungen können kein IMAP sprechen. Das Postfach wird daher über
+den Dienst [`mail-bridge`](../mail-bridge/README.md) gelesen, der als
+Docker-Container betrieben wird. In den Einstellungen der Erweiterung werden
+nur dessen Adresse und Token eingetragen; die IMAP-Zugangsdaten liegen beim
+Dienst.
 
 ### Neue Unterseite hinzufügen
 
@@ -104,11 +116,6 @@ dort keine CORS-Einschränkungen.
 
 ## Offene Punkte
 
-- **IMAP:** Browser-Erweiterungen können keine TCP-Verbindungen öffnen und
-  daher nicht direkt per IMAP auf ein Postfach zugreifen. `src/api/mail.ts`
-  enthält nur die Schnittstelle; für die Umsetzung wird ein HTTP-Zugang zum
-  Postfach benötigt (z.B. ein kleiner IMAP→HTTP-Proxy, JMAP oder die API des
-  Mail-Anbieters). Dessen Host muss dann in `src/shared/hosts.ts` stehen.
 - **easyVerein:** Feldnamen beim Anlegen der Rechnung und der Name des
   Datei-Felds beim Hochladen sind noch gegen die API-Dokumentation zu prüfen
   (`TODO` in `src/api/easyverein.ts`).

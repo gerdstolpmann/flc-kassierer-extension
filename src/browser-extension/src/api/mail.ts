@@ -1,49 +1,72 @@
 /**
- * Zugriff auf das E-Mail-Postfach.
+ * Zugriff auf das E-Mail-Postfach über den Dienst mail-bridge (src/mail-bridge).
  *
- * ACHTUNG: Browser-Erweiterungen können keine TCP-Verbindungen öffnen und
- * damit IMAP nicht direkt sprechen. Für die Umsetzung wird ein HTTP-Zugang
- * zum Postfach benötigt, z.B.
- *  - ein kleiner IMAP→HTTP-Proxy (lokal oder auf einem Server),
- *  - JMAP, falls der Mail-Anbieter es unterstützt,
- *  - die HTTP-API des Mail-Anbieters.
- * Der gewählte Host muss dann in src/shared/hosts.ts eingetragen werden.
- *
- * Diese Datei definiert die Schnittstelle, die die Seite
- * "E-Mail-Rechnungen hochladen" verwendet.
+ * Browser-Erweiterungen können keine TCP-Verbindungen öffnen und damit IMAP
+ * nicht direkt sprechen. mail-bridge liest das Postfach per IMAP und stellt
+ * die PDF-Anhänge über HTTP bereit:
+ *   GET /v1/attachments        → { attachments: PdfAttachment[] }
+ *   GET /v1/attachments/{id}   → PDF-Datei
  */
-import type { ImapSettings } from '../shared/settings';
+import { base64ToBytes } from '../shared/base64';
+import { request } from '../shared/http';
+import type { MailBridgeSettings } from '../shared/settings';
 
 export interface PdfAttachment {
-  /** Eindeutige Kennung (z.B. UID der Nachricht + Teilenummer). */
+  /** Kennung beim Mail-Dienst. */
   id: string;
   from: string;
   subject: string;
+  /** Datum der Nachricht (ISO 8601). */
+  date: string;
   filename: string;
 }
 
 export interface MailSource {
-  /** Liefert alle PDF-Anhänge der Nachrichten in der Inbox. */
+  /** Liefert alle PDF-Anhänge der Nachrichten in der Inbox (neueste zuerst). */
   listPdfAttachments(): Promise<PdfAttachment[]>;
   /** Lädt einen Anhang herunter. */
   downloadAttachment(attachment: PdfAttachment): Promise<Uint8Array>;
 }
 
-export function createMailSource(settings: ImapSettings): MailSource {
-  return new UnimplementedMailSource(settings);
+export function createMailSource(settings: MailBridgeSettings): MailSource {
+  return new MailBridgeSource(settings);
 }
 
-class UnimplementedMailSource implements MailSource {
-  constructor(private readonly settings: ImapSettings) {}
+class MailBridgeSource implements MailSource {
+  private readonly baseUrl: string;
+
+  constructor(private readonly settings: MailBridgeSettings) {
+    this.baseUrl = settings.url.replace(/\/+$/, '');
+  }
+
+  private headers(): Record<string, string> {
+    return { Authorization: `Bearer ${this.settings.token}` };
+  }
 
   async listPdfAttachments(): Promise<PdfAttachment[]> {
-    throw new Error(
-      `Postfach ${this.settings.user}@${this.settings.host} kann nicht gelesen werden: ` +
-        'Der Mail-Zugriff ist noch nicht implementiert (siehe src/api/mail.ts).',
-    );
+    const res = await request({ url: `${this.baseUrl}/v1/attachments`, headers: this.headers() });
+    const list = (res.body as { attachments?: unknown } | null)?.attachments;
+    if (!Array.isArray(list) || !list.every(isPdfAttachment)) {
+      throw new Error(`Unerwartete Antwort des Mail-Dienstes: ${JSON.stringify(res.body)}`);
+    }
+    return list;
   }
 
-  async downloadAttachment(): Promise<Uint8Array> {
-    throw new Error('Der Mail-Zugriff ist noch nicht implementiert (siehe src/api/mail.ts).');
+  async downloadAttachment(attachment: PdfAttachment): Promise<Uint8Array> {
+    const res = await request({
+      url: `${this.baseUrl}/v1/attachments/${encodeURIComponent(attachment.id)}`,
+      headers: this.headers(),
+      responseType: 'bytes',
+    });
+    if (typeof res.body !== 'string') {
+      throw new Error(`Anhang „${attachment.filename}“: unerwartete Antwort des Mail-Dienstes.`);
+    }
+    return base64ToBytes(res.body);
   }
+}
+
+function isPdfAttachment(value: unknown): value is PdfAttachment {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return ['id', 'from', 'subject', 'date', 'filename'].every((k) => typeof v[k] === 'string');
 }

@@ -3,8 +3,9 @@ import {
   clearSetting,
   loadSettings,
   saveSettings,
+  mailBridgeOrigin,
   TOKEN_LABELS,
-  type ImapSettings,
+  type MailBridgeSettings,
   type Settings,
   type TokenKey,
 } from '../../shared/settings';
@@ -20,7 +21,7 @@ async function render(): Promise<void> {
   app.replaceChildren(
     el('h1', {}, 'Einstellungen'),
     renderTokens(settings),
-    renderImap(settings.imap),
+    renderMailBridge(settings.mailBridge),
     await renderPermissions(),
   );
 }
@@ -68,17 +69,19 @@ function renderTokens(settings: Settings): HTMLElement {
   return form;
 }
 
-function renderImap(imap: ImapSettings | undefined): HTMLElement {
-  const host = el('input', { type: 'text', id: 'imap-host', value: imap?.host ?? '', placeholder: 'imap.example.org' });
-  const port = el('input', { type: 'number', id: 'imap-port', value: String(imap?.port ?? 993), min: '1', max: '65535' });
-  const tls = el('input', { type: 'checkbox', id: 'imap-tls', checked: imap?.tls ?? true });
-  const user = el('input', { type: 'text', id: 'imap-user', value: imap?.user ?? '', autocomplete: 'off' });
-  const password = el('input', {
+/**
+ * Zugang zum Mail-Dienst (mail-bridge). Beim Speichern wird die
+ * Host-Berechtigung für dessen Adresse angefordert.
+ */
+function renderMailBridge(bridge: MailBridgeSettings | undefined): HTMLElement {
+  const url = el('input', { type: 'text', id: 'bridge-url', value: bridge?.url ?? '', placeholder: 'https://mail-bridge.example.org' });
+  const token = el('input', {
     type: 'password',
-    id: 'imap-password',
+    id: 'bridge-token',
     autocomplete: 'off',
-    placeholder: imap?.password ? '•••••••• (zum Überschreiben neu eingeben)' : 'Passwort eingeben',
+    placeholder: bridge?.token ? '•••••••• (zum Überschreiben neu eingeben)' : 'Token eingeben',
   });
+  const error = el('p', { class: 'notice error', hidden: true });
 
   const row = (label: string, input: HTMLElement, extra: Node | string = '') =>
     el('div', { class: 'field' }, el('label', { for: input.id }, label), input, el('span', {}, extra));
@@ -89,27 +92,31 @@ function renderImap(imap: ImapSettings | undefined): HTMLElement {
     el(
       'fieldset',
       {},
-      el('legend', {}, 'E-Mail-Postfach (IMAP)'),
-      row('Server', host),
-      row('Port', port),
-      row('TLS (IMAPS)', tls),
-      row('Benutzername', user),
-      row('Passwort', password, statusLabel(!!imap?.password)),
+      el('legend', {}, 'E-Mail-Postfach (über den Mail-Dienst)'),
+      el('p', { class: 'muted' }, 'Die IMAP-Zugangsdaten werden beim Mail-Dienst hinterlegt, nicht in der Erweiterung.'),
+      row('Adresse', url),
+      row('Token', token, statusLabel(!!bridge?.token)),
+      error,
     ),
-    el('button', { type: 'submit', class: 'primary' }, 'Postfach speichern'),
+    el('button', { type: 'submit', class: 'primary' }, 'Mail-Dienst speichern'),
   );
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    await saveSettings({
-      imap: {
-        host: host.value.trim(),
-        port: Number(port.value),
-        tls: tls.checked,
-        user: user.value.trim(),
-        password: password.value || imap?.password || '',
-      },
-    });
-    await render();
+    error.hidden = true;
+    try {
+      const value = url.value.trim();
+      const origin = mailBridgeOrigin(value);
+      // permissions.request muss direkt aus der Benutzeraktion heraus aufgerufen werden.
+      const granted = await chrome.permissions.request({ origins: [`${origin}/*`] });
+      if (!granted) throw new Error(`Der Zugriff auf ${origin} wurde nicht erlaubt.`);
+      await saveSettings({
+        mailBridge: { url: value, token: token.value.trim() || bridge?.token || '' },
+      });
+      await render();
+    } catch (err) {
+      error.textContent = err instanceof Error ? err.message : String(err);
+      error.hidden = false;
+    }
   });
   return form;
 }

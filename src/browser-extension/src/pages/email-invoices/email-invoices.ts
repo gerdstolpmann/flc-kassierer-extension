@@ -1,6 +1,6 @@
 import { EasyVereinClient } from '../../api/easyverein';
 import { createMailSource, type PdfAttachment } from '../../api/mail';
-import { isImapConfigured, loadSettings } from '../../shared/settings';
+import { isMailBridgeConfigured, loadSettings } from '../../shared/settings';
 import { byId, el } from '../../ui/dom';
 import { renderLayout } from '../../ui/layout';
 import { createTask } from '../../ui/task';
@@ -14,8 +14,8 @@ async function main(): Promise<void> {
   const settings = await loadSettings();
   const settingsLink = el('a', { href: chrome.runtime.getURL('pages/settings/index.html') }, 'Einstellungen');
 
-  if (!isImapConfigured(settings.imap)) {
-    app.append(el('p', { class: 'notice' }, 'Es ist kein E-Mail-Server konfiguriert, daher kann kein Auftrag erstellt werden. Siehe ', settingsLink, '.'));
+  if (!isMailBridgeConfigured(settings.mailBridge)) {
+    app.append(el('p', { class: 'notice' }, 'Es ist kein E-Mail-Postfach (Mail-Dienst) konfiguriert, daher kann kein Auftrag erstellt werden. Siehe ', settingsLink, '.'));
     return;
   }
   if (!settings.easyvereinToken) {
@@ -23,7 +23,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  const mail = createMailSource(settings.imap);
+  const mail = createMailSource(settings.mailBridge);
   const easyVerein = new EasyVereinClient(settings.easyvereinToken);
 
   const status = el('p', { class: 'muted' }, 'Lese Postfach …');
@@ -47,13 +47,13 @@ async function main(): Promise<void> {
   for (const a of attachments) {
     const cb = el('input', { type: 'checkbox' });
     checkboxes.set(a, cb);
-    tbody.append(el('tr', {}, el('td', {}, cb), el('td', {}, a.from), el('td', {}, a.subject), el('td', {}, a.filename)));
+    tbody.append(el('tr', {}, el('td', {}, cb), el('td', {}, formatDate(a.date)), el('td', {}, a.from), el('td', {}, a.subject), el('td', {}, a.filename)));
   }
   status.replaceWith(
     el(
       'table',
       {},
-      el('thead', {}, el('tr', {}, el('th', {}, ''), el('th', {}, 'Absender'), el('th', {}, 'Betreff'), el('th', {}, 'Anhang'))),
+      el('thead', {}, el('tr', {}, el('th', {}, ''), el('th', {}, 'Datum'), el('th', {}, 'Absender'), el('th', {}, 'Betreff'), el('th', {}, 'Anhang'))),
       tbody,
     ),
   );
@@ -75,6 +75,11 @@ async function main(): Promise<void> {
       }
     },
   });
+}
+
+function formatDate(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) || d.getFullYear() < 1900 ? '' : d.toLocaleDateString('de-DE');
 }
 
 void main();

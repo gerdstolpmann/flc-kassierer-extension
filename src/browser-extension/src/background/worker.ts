@@ -11,6 +11,7 @@
  */
 import { base64ToBytes, bytesToBase64 } from '../shared/base64';
 import { isAllowedUrl } from '../shared/hosts';
+import { loadSettings, mailBridgeOrigin } from '../shared/settings';
 import type {
   HttpRequest,
   HttpResponse,
@@ -44,7 +45,7 @@ chrome.runtime.onMessage.addListener((message: WorkerMessage, sender, sendRespon
 });
 
 async function handleHttp(req: HttpRequest): Promise<WorkerReply<HttpResponse>> {
-  if (!isAllowedUrl(req.url)) {
+  if (!isAllowedUrl(req.url, await configuredOrigins())) {
     return {
       ok: false,
       error:
@@ -60,10 +61,10 @@ async function handleHttp(req: HttpRequest): Promise<WorkerReply<HttpResponse>> 
   };
   if (req.body) applyBody(init, req.body);
 
-  let response = await fetch(req.url, init);
+  let response = await fetchOrExplain(req.url, init);
   for (let attempt = 0; response.status === 429 && attempt < MAX_RATE_LIMIT_RETRIES; attempt++) {
     await sleep(retryDelay(response));
-    response = await fetch(req.url, init);
+    response = await fetchOrExplain(req.url, init);
   }
 
   const headers: Record<string, string> = {};
@@ -79,6 +80,37 @@ async function handleHttp(req: HttpRequest): Promise<WorkerReply<HttpResponse>> 
       body: await readBody(response, req.responseType ?? 'json'),
     },
   };
+}
+
+/**
+ * Wie fetch, aber mit verständlicher Fehlermeldung, wenn die Host-Berechtigung
+ * fehlt (dann scheitert der Request an CORS mit "Failed to fetch").
+ */
+async function fetchOrExplain(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (err) {
+    const origin = new URL(url).origin;
+    const granted = await chrome.permissions.contains({ origins: [`${origin}/*`] });
+    if (!granted) {
+      throw new Error(
+        `Keine Berechtigung für den Zugriff auf ${origin}. ` +
+          'Bitte in den Einstellungen erteilen.',
+      );
+    }
+    throw new Error(`Netzwerkfehler bei ${url}: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
+/** Origins aus den Einstellungen (Mail-Dienst), die zusätzlich erlaubt sind. */
+async function configuredOrigins(): Promise<string[]> {
+  const { mailBridge } = await loadSettings();
+  if (!mailBridge?.url) return [];
+  try {
+    return [mailBridgeOrigin(mailBridge.url)];
+  } catch {
+    return [];
+  }
 }
 
 function applyBody(init: RequestInit, body: RequestBody): void {
@@ -151,5 +183,6 @@ function sleep(ms: number): Promise<void> {
 }
 
 function errorText(err: unknown): string {
-  return err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+  if (!(err instanceof Error)) return String(err);
+  return err.name === 'Error' ? err.message : `${err.name}: ${err.message}`;
 }

@@ -5,7 +5,7 @@
  *  - Firefox: Event-Page (`background.scripts`) + `browser_specific_settings`
  */
 import pkg from './package.json' with { type: 'json' };
-import { HOST_PERMISSIONS } from './src/shared/hosts.ts';
+import { HOST_PERMISSIONS, OPTIONAL_HOST_PERMISSIONS } from './src/shared/hosts.ts';
 
 export type Target = 'chrome' | 'firefox';
 
@@ -19,6 +19,7 @@ export function buildManifest(target: Target): Record<string, unknown> {
     options_ui: { page: 'pages/settings/index.html', open_in_tab: true },
     permissions: ['storage'],
     host_permissions: HOST_PERMISSIONS,
+    optional_host_permissions: OPTIONAL_HOST_PERMISSIONS,
   };
 
   if (target === 'chrome') {
