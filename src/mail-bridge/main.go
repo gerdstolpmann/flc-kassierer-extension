@@ -5,13 +5,13 @@
 //	GET /v1/attachments           → JSON-Liste der PDF-Anhänge
 //	GET /v1/attachments/{id}      → Inhalt des Anhangs (application/pdf)
 //
-// Alle /v1-Aufrufe erfordern "Authorization: Bearer <BRIDGE_TOKEN>".
+// Der IMAP-Server ist fest konfiguriert; jeder Benutzer meldet sich mit
+// seinen eigenen IMAP-Zugangsdaten an, die per HTTP Basic Auth
+// ("Authorization: Basic …") mit jeder Anfrage übertragen werden.
 package main
 
 import (
 	"context"
-	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -21,26 +21,24 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
-	"strings"
 	"syscall"
 	"time"
 )
 
+// Verzögerung nach einer abgelehnten Anmeldung (bremst das Durchprobieren von Passwörtern).
+var authFailureDelay = time.Second
+
 type config struct {
 	listenAddr string
-	token      string
 	imap       IMAPConfig
 }
 
 func loadConfig() (config, error) {
 	cfg := config{
 		listenAddr: envOr("LISTEN_ADDR", ":8080"),
-		token:      os.Getenv("BRIDGE_TOKEN"),
 		imap: IMAPConfig{
 			Addr:     os.Getenv("IMAP_ADDR"),
 			Security: envOr("IMAP_SECURITY", "tls"),
-			User:     os.Getenv("IMAP_USER"),
-			Password: os.Getenv("IMAP_PASSWORD"),
 			Mailbox:  envOr("IMAP_MAILBOX", "INBOX"),
 		},
 	}
@@ -50,20 +48,8 @@ func loadConfig() (config, error) {
 	}
 	cfg.imap.MaxMessages = uint32(maxMessages)
 
-	var missing []string
-	for name, value := range map[string]string{
-		"BRIDGE_TOKEN": cfg.token, "IMAP_ADDR": cfg.imap.Addr,
-		"IMAP_USER": cfg.imap.User, "IMAP_PASSWORD": cfg.imap.Password,
-	} {
-		if value == "" {
-			missing = append(missing, name)
-		}
-	}
-	if len(missing) > 0 {
-		return cfg, fmt.Errorf("fehlende Umgebungsvariablen: %s", strings.Join(missing, ", "))
-	}
-	if len(cfg.token) < 32 {
-		return cfg, errors.New("BRIDGE_TOKEN muss mindestens 32 Zeichen lang sein")
+	if cfg.imap.Addr == "" {
+		return cfg, errors.New("fehlende Umgebungsvariable: IMAP_ADDR")
 	}
 	if cfg.imap.Security != "tls" && cfg.imap.Security != "starttls" {
 		return cfg, errors.New(`IMAP_SECURITY muss "tls" oder "starttls" sein`)
@@ -78,62 +64,72 @@ func envOr(name, fallback string) string {
 	return fallback
 }
 
+type mailSource interface {
+	ListPDFAttachments(ctx context.Context, creds Credentials) ([]Attachment, error)
+	Download(ctx context.Context, creds Credentials, id string) (string, []byte, error)
+}
+
 // newHandler baut die HTTP-Routen auf. `mb` ist ein Interface, damit sich der
 // Handler ohne IMAP-Server testen lässt.
-func newHandler(token string, mb mailSource) http.Handler {
+func newHandler(mb mailSource) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
-	mux.Handle("GET /v1/attachments", requireToken(token, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		list, err := mb.ListPDFAttachments(r.Context())
+	mux.Handle("GET /v1/attachments", withCredentials(func(w http.ResponseWriter, r *http.Request, creds Credentials) {
+		list, err := mb.ListPDFAttachments(r.Context(), creds)
 		if err != nil {
-			writeError(w, r, http.StatusBadGateway, err)
+			writeMailError(w, r, err)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{"attachments": list})
-	})))
-	mux.Handle("GET /v1/attachments/{id}", requireToken(token, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		filename, data, err := mb.Download(r.Context(), r.PathValue("id"))
-		switch {
-		case errors.Is(err, ErrNotFound):
-			writeError(w, r, http.StatusNotFound, err)
-			return
-		case err != nil:
-			writeError(w, r, http.StatusBadGateway, err)
+	}))
+	mux.Handle("GET /v1/attachments/{id}", withCredentials(func(w http.ResponseWriter, r *http.Request, creds Credentials) {
+		filename, data, err := mb.Download(r.Context(), creds, r.PathValue("id"))
+		if err != nil {
+			writeMailError(w, r, err)
 			return
 		}
 		w.Header().Set("Content-Type", "application/pdf")
 		w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filename}))
 		w.Header().Set("Content-Length", strconv.Itoa(len(data)))
 		_, _ = w.Write(data)
-	})))
+	}))
 	return mux
 }
 
-type mailSource interface {
-	ListPDFAttachments(ctx context.Context) ([]Attachment, error)
-	Download(ctx context.Context, id string) (string, []byte, error)
-}
-
-func requireToken(token string, next http.Handler) http.Handler {
-	want := sha256.Sum256([]byte(token))
+// withCredentials liest die IMAP-Zugangsdaten aus dem Authorization-Header.
+func withCredentials(next func(http.ResponseWriter, *http.Request, Credentials)) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-		gotHash := sha256.Sum256([]byte(got))
-		if !ok || subtle.ConstantTimeCompare(gotHash[:], want[:]) != 1 {
-			w.Header().Set("WWW-Authenticate", "Bearer")
-			writeError(w, r, http.StatusUnauthorized, errors.New("ungültiges oder fehlendes Token"))
+		w.Header().Set("Cache-Control", "no-store")
+		user, password, ok := r.BasicAuth()
+		if !ok || user == "" || password == "" {
+			writeError(w, r, http.StatusUnauthorized, errors.New("Zugangsdaten fehlen"))
 			return
 		}
-		w.Header().Set("Cache-Control", "no-store")
-		next.ServeHTTP(w, r)
+		next(w, r, Credentials{User: user, Password: password})
 	})
+}
+
+func writeMailError(w http.ResponseWriter, r *http.Request, err error) {
+	switch {
+	case errors.Is(err, ErrAuth):
+		time.Sleep(authFailureDelay)
+		writeError(w, r, http.StatusUnauthorized, err)
+	case errors.Is(err, ErrNotFound):
+		writeError(w, r, http.StatusNotFound, err)
+	default:
+		writeError(w, r, http.StatusBadGateway, err)
+	}
 }
 
 func writeError(w http.ResponseWriter, r *http.Request, status int, err error) {
 	slog.Warn("Anfrage fehlgeschlagen", "path", r.URL.Path, "status", status, "error", err)
+	if status == http.StatusUnauthorized {
+		// Bewusst nicht "Basic": sonst könnten Browser einen Anmeldedialog zeigen.
+		w.Header().Set("WWW-Authenticate", `MailBridge realm="mail-bridge"`)
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
@@ -147,7 +143,7 @@ func main() {
 	}
 	srv := &http.Server{
 		Addr:              cfg.listenAddr,
-		Handler:           newHandler(cfg.token, &Mailbox{cfg: cfg.imap}),
+		Handler:           newHandler(&Mailbox{cfg: cfg.imap}),
 		ReadHeaderTimeout: 10 * time.Second,
 		WriteTimeout:      2 * time.Minute,
 		IdleTimeout:       time.Minute,

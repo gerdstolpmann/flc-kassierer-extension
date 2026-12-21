@@ -10,6 +10,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/base64"
+	"errors"
 	"math/big"
 	"net"
 	"strings"
@@ -62,16 +63,23 @@ iVBORw0KGgo=
 
 const messageWithoutPDF = "From: a@b.example\r\nSubject: Hallo\r\nDate: Mon, 02 Mar 2026 11:00:00 +0100\r\n\r\nNur Text.\r\n"
 
+var (
+	kasse    = Credentials{User: "kasse@verein.example", Password: "geheim"}
+	vorstand = Credentials{User: "vorstand@verein.example", Password: "anderes"}
+)
+
 func startTestServer(t *testing.T) IMAPConfig {
 	t.Helper()
 	tlsCfg := selfSignedTLS(t)
 
 	mem := imapmemserver.New()
-	user := imapmemserver.NewUser("kasse", "geheim")
-	if err := user.Create("INBOX", nil); err != nil {
-		t.Fatal(err)
+	for _, u := range []Credentials{kasse, vorstand} {
+		user := imapmemserver.NewUser(u.User, u.Password)
+		if err := user.Create("INBOX", nil); err != nil {
+			t.Fatal(err)
+		}
+		mem.AddUser(user)
 	}
-	mem.AddUser(user)
 	srv := imapserver.New(&imapserver.Options{
 		NewSession: func(*imapserver.Conn) (imapserver.Session, *imapserver.GreetingData, error) {
 			return mem.NewSession(), nil, nil
@@ -89,17 +97,17 @@ func startTestServer(t *testing.T) IMAPConfig {
 	clientTLS := &tls.Config{RootCAs: x509.NewCertPool(), ServerName: "localhost"}
 	clientTLS.RootCAs.AddCert(tlsCfg.Certificates[0].Leaf)
 	cfg := IMAPConfig{
-		Addr: ln.Addr().String(), Security: "tls", User: "kasse", Password: "geheim",
+		Addr: ln.Addr().String(), Security: "tls",
 		Mailbox: "INBOX", MaxMessages: 100, tlsConfig: clientTLS,
 	}
 
-	// Nachrichten einliefern.
+	// Nachrichten in das Postfach von "kasse" einliefern; "vorstand" bleibt leer.
 	c, err := imapclient.DialTLS(cfg.Addr, &imapclient.Options{TLSConfig: clientTLS})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer c.Close()
-	if err := c.Login("kasse", "geheim").Wait(); err != nil {
+	if err := c.Login(kasse.User, kasse.Password).Wait(); err != nil {
 		t.Fatal(err)
 	}
 	for _, msg := range []string{messageWithPDF(), messageWithoutPDF} {
@@ -118,7 +126,7 @@ func TestMailboxListAndDownload(t *testing.T) {
 	mb := &Mailbox{cfg: cfg}
 	ctx := context.Background()
 
-	list, err := mb.ListPDFAttachments(ctx)
+	list, err := mb.ListPDFAttachments(ctx, kasse)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +138,7 @@ func TestMailboxListAndDownload(t *testing.T) {
 		t.Errorf("unerwartete Metadaten: %+v", a)
 	}
 
-	filename, data, err := mb.Download(ctx, a.ID)
+	filename, data, err := mb.Download(ctx, kasse, a.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,21 +148,33 @@ func TestMailboxListAndDownload(t *testing.T) {
 
 	// Das Bild (Teil 3) ist kein PDF und darf nicht geliefert werden.
 	imageID := strings.TrimSuffix(a.ID, ".2") + ".3"
-	if _, _, err := mb.Download(ctx, imageID); err != ErrNotFound {
+	if _, _, err := mb.Download(ctx, kasse, imageID); err != ErrNotFound {
 		t.Errorf("erwartet ErrNotFound, erhalten %v", err)
 	}
 	// Falsche UIDVALIDITY.
 	_, uid, _, _ := parseID(a.ID)
-	if _, _, err := mb.Download(ctx, formatID(4242, uid, []int{2})); err != ErrNotFound {
+	if _, _, err := mb.Download(ctx, kasse, formatID(4242, uid, []int{2})); err != ErrNotFound {
 		t.Errorf("erwartet ErrNotFound, erhalten %v", err)
 	}
 }
 
+// Jeder Benutzer sieht nur sein eigenes Postfach.
+func TestMailboxPerUser(t *testing.T) {
+	mb := &Mailbox{cfg: startTestServer(t)}
+	list, err := mb.ListPDFAttachments(context.Background(), vorstand)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 0 {
+		t.Errorf("Postfach von vorstand sollte leer sein: %+v", list)
+	}
+}
+
 func TestMailboxWrongPassword(t *testing.T) {
-	cfg := startTestServer(t)
-	cfg.Password = "falsch"
-	if _, err := (&Mailbox{cfg: cfg}).ListPDFAttachments(context.Background()); err == nil {
-		t.Fatal("Fehler erwartet")
+	mb := &Mailbox{cfg: startTestServer(t)}
+	wrong := Credentials{User: kasse.User, Password: "falsch"}
+	if _, err := mb.ListPDFAttachments(context.Background(), wrong); !errors.Is(err, ErrAuth) {
+		t.Fatalf("erwartet ErrAuth, erhalten %v", err)
 	}
 }
 

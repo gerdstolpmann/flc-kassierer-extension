@@ -19,11 +19,13 @@ Folgende Token können eingegeben werden:
  - easyVerein-Token
 
 Außerdem:
- - Adresse und Token des Mail-Dienstes (`src/mail-bridge`), über den auf das
-   E-Mail-Postfach zugegriffen wird. Browser-Erweiterungen können kein IMAP
-   sprechen; der Mail-Dienst liest das Postfach per IMAP und stellt die
-   PDF-Anhänge per HTTP bereit. Die IMAP-Zugangsdaten werden beim Mail-Dienst
-   hinterlegt.
+ - Persönliche Zugangsdaten zum E-Mail-Postfach (Benutzername und Passwort),
+   damit jeder Benutzer sein eigenes Postfach verknüpfen kann, sowie die
+   Adresse des Mail-Dienstes (`src/mail-bridge`, voreingestellt).
+   Browser-Erweiterungen können kein IMAP sprechen; der Mail-Dienst meldet
+   sich mit diesen Zugangsdaten per IMAP an und stellt die PDF-Anhänge per
+   HTTP bereit. Der E-Mail-Server selbst ist beim Mail-Dienst eingerichtet,
+   da sich alle Benutzer an demselben E-Mail-Dienst anmelden.
 
 # Generelles Layout der Funktions-Unterseiten
 
@@ -43,7 +45,7 @@ eine gemeinsame CSS-Datei gestaltet werden.
 
 Eingabe des Auftrags:
 
-Falls kein Mail-Dienst in den Einstellungen konfiguriert ist, wird nur angezeigt,
+Falls keine Zugangsdaten zum E-Mail-Postfach in den Einstellungen eingetragen sind, wird nur angezeigt,
 dass aus diesem Grund kein Auftrag erstellt werden kann. Falls kein easyVerein-Token
 in den Einstellungen konfiguriert ist, wird nur angezeigt, dass das easyVerein-Token
 fehlt.

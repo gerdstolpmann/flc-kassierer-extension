@@ -15,7 +15,7 @@ async function main(): Promise<void> {
   const settingsLink = el('a', { href: chrome.runtime.getURL('pages/settings/index.html') }, 'Einstellungen');
 
   if (!isMailBridgeConfigured(settings.mailBridge)) {
-    app.append(el('p', { class: 'notice' }, 'Es ist kein E-Mail-Postfach (Mail-Dienst) konfiguriert, daher kann kein Auftrag erstellt werden. Siehe ', settingsLink, '.'));
+    app.append(el('p', { class: 'notice' }, 'Es sind keine Zugangsdaten zum E-Mail-Postfach eingetragen, daher kann kein Auftrag erstellt werden. Siehe ', settingsLink, '.'));
     return;
   }
   if (!settings.easyvereinToken) {
