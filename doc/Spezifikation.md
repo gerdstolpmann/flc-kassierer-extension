@@ -26,6 +26,10 @@ Außerdem:
    sich mit diesen Zugangsdaten per IMAP an und stellt die PDF-Anhänge per
    HTTP bereit. Der E-Mail-Server selbst ist beim Mail-Dienst eingerichtet,
    da sich alle Benutzer an demselben E-Mail-Dienst anmelden.
+ - Schlagwort für erledigte E-Mails (voreingestellt: "erledigt"). Einzutragen
+   ist der Schlüssel, unter dem Thunderbird das Schlagwort als IMAP-Keyword
+   speichert (für das Schlagwort "ERLEDIGT" meist "erledigt"). Leer heißt:
+   kein Schlagwort setzen.
 
 # Generelles Layout der Funktions-Unterseiten
 
@@ -54,6 +58,9 @@ Ansonsten: Die E-Mails aus der Inbox des Servers werden eingelesen. Es werden al
 Nachrichten herausgefiltert, die herunterladbare Anhänge im PDF-Format haben.
 Es wird eine Tabelle angezeigt, die für jede Nachricht anzeigt: Absenderadresse,
 Betreff, Name des Anhangs.
+Nachrichten, die bereits das Schlagwort für erledigte E-Mails tragen, sind
+zunächst ausgeblendet. Ein Schalter "Erledigte anzeigen" blendet sie ein; sie
+sind dann mit "✓ erledigt" gekennzeichnet.
 
 Jeder Anhang kann durch eine Checkbox ausgewählt werden (Multi-Select). Unter der
 Tabelle steht "Jetzt ausgewählte Anhänge nach easyVerein hochladen?" und dann der
@@ -67,3 +74,7 @@ true gesetzt. Weil die API sie verlangt, werden außerdem total_price auf 0,
 gross auf true, receiver auf den Absender der E-Mail (oder "unbekannt") und
 description auf den Betreff der E-Mail gesetzt. Ansonsten werden keine
 Metadaten angegeben.
+
+Nach erfolgreichem Hochladen wird die E-Mail mit dem Schlagwort für erledigte
+E-Mails markiert. Schlägt nur das Markieren fehl, wird das im Protokoll als
+Warnung vermerkt; der Auftrag läuft weiter.

@@ -1,6 +1,6 @@
 import { EasyVereinClient } from '../../api/easyverein';
-import { createMailSource, type PdfAttachment } from '../../api/mail';
-import { isMailBridgeConfigured, loadSettings } from '../../shared/settings';
+import { createMailSource, hasKeyword, type PdfAttachment } from '../../api/mail';
+import { doneKeyword, isMailBridgeConfigured, loadSettings } from '../../shared/settings';
 import { byId, el } from '../../ui/dom';
 import { renderLayout } from '../../ui/layout';
 import { createTask } from '../../ui/task';
@@ -25,6 +25,7 @@ async function main(): Promise<void> {
 
   const mail = createMailSource(settings.mailBridge);
   const easyVerein = new EasyVereinClient(settings.easyvereinToken);
+  const keyword = doneKeyword(settings.mailBridge);
 
   const status = el('p', { class: 'muted' }, 'Lese Postfach …');
   app.append(status);
@@ -42,21 +43,59 @@ async function main(): Promise<void> {
     return;
   }
 
+  // Bereits erledigte Nachrichten (mit Schlagwort) sind zunächst ausgeblendet.
+  const isDone = (a: PdfAttachment) => keyword !== '' && hasKeyword(a, keyword);
+  const doneCount = attachments.filter(isDone).length;
+  const showDone = el('input', { type: 'checkbox', id: 'show-done' });
+
   const checkboxes = new Map<PdfAttachment, HTMLInputElement>();
+  const rows = new Map<PdfAttachment, HTMLTableRowElement>();
   const tbody = el('tbody');
   for (const a of attachments) {
     const cb = el('input', { type: 'checkbox' });
     checkboxes.set(a, cb);
-    tbody.append(el('tr', {}, el('td', {}, cb), el('td', {}, formatDate(a.date)), el('td', {}, a.from), el('td', {}, a.subject), el('td', {}, a.filename)));
-  }
-  status.replaceWith(
-    el(
-      'table',
+    const row = el(
+      'tr',
       {},
-      el('thead', {}, el('tr', {}, el('th', {}, ''), el('th', {}, 'Datum'), el('th', {}, 'Absender'), el('th', {}, 'Betreff'), el('th', {}, 'Anhang'))),
-      tbody,
+      el('td', {}, cb),
+      el('td', {}, formatDate(a.date)),
+      el('td', {}, a.from),
+      el('td', {}, a.subject),
+      el('td', {}, a.filename),
+      el('td', {}, isDone(a) ? '✓ erledigt' : ''),
+    );
+    rows.set(a, row);
+    tbody.append(row);
+  }
+  const table = el(
+    'table',
+    {},
+    el(
+      'thead',
+      {},
+      el('tr', {}, el('th', {}, ''), el('th', {}, 'Datum'), el('th', {}, 'Absender'), el('th', {}, 'Betreff'), el('th', {}, 'Anhang'), el('th', {}, 'Status')),
     ),
+    tbody,
   );
+  const empty = el('p', {}, 'Alle PDF-Anhänge sind bereits erledigt.');
+  const applyFilter = () => {
+    for (const [a, row] of rows) {
+      const hidden = isDone(a) && !showDone.checked;
+      row.hidden = hidden;
+      // Ausgeblendete Anhänge dürfen nicht versehentlich hochgeladen werden.
+      if (hidden) checkboxes.get(a)!.checked = false;
+    }
+    const allHidden = !showDone.checked && doneCount === attachments.length;
+    empty.hidden = !allHidden;
+    table.hidden = allHidden;
+  };
+  showDone.addEventListener('change', applyFilter);
+
+  status.replaceWith(table, empty);
+  if (doneCount > 0) {
+    app.append(el('p', {}, el('label', {}, showDone, ` Erledigte anzeigen (${doneCount} mit Schlagwort „${keyword}“)`)));
+  }
+  applyFilter();
 
   const taskContainer = el('div');
   app.append(el('p', {}, 'Jetzt ausgewählte Anhänge nach easyVerein hochladen?'), taskContainer);
@@ -72,6 +111,18 @@ async function main(): Promise<void> {
         log.info(`Lade „${a.filename}“ nach easyVerein hoch …`);
         const id = await easyVerein.uploadExpenseDraft({ receiver: a.from, description: invoiceDescription(a) }, a.filename, pdf);
         log.info(`„${a.filename}“ als Rechnungsentwurf ${id} angelegt.`);
+        if (keyword) {
+          try {
+            await mail.addKeyword(a, keyword);
+            a.keywords = [...a.keywords, keyword];
+            rows.get(a)!.cells[5]!.textContent = '✓ erledigt';
+            log.info(`E-Mail „${a.subject}“ mit Schlagwort „${keyword}“ markiert.`);
+          } catch (err) {
+            // Der Upload ist erfolgt; nur die Markierung fehlt.
+            log.warn(`Schlagwort konnte nicht gesetzt werden: ${err instanceof Error ? err.message : String(err)}`);
+          }
+        }
+        checkboxes.get(a)!.checked = false;
       }
     },
   });

@@ -1,7 +1,9 @@
 import { HOST_PERMISSIONS, API_HOSTS } from '../../shared/hosts';
 import {
   clearSetting,
+  DEFAULT_DONE_KEYWORD,
   DEFAULT_MAIL_BRIDGE_URL,
+  isValidKeyword,
   loadSettings,
   saveSettings,
   mailBridgeOrigin,
@@ -84,6 +86,13 @@ function renderMailBridge(bridge: MailBridgeSettings | undefined): HTMLElement {
     autocomplete: 'off',
     placeholder: bridge?.password ? '•••••••• (zum Überschreiben neu eingeben)' : 'Passwort eingeben',
   });
+  const keyword = el('input', {
+    type: 'text',
+    id: 'bridge-keyword',
+    value: bridge?.keyword ?? DEFAULT_DONE_KEYWORD,
+    placeholder: 'leer: kein Schlagwort setzen',
+    autocomplete: 'off',
+  });
   const error = el('p', { class: 'notice error', hidden: true });
 
   const row = (label: string, input: HTMLElement, extra: Node | string = '') =>
@@ -100,6 +109,14 @@ function renderMailBridge(bridge: MailBridgeSettings | undefined): HTMLElement {
       row('Benutzername', user),
       row('Passwort', password, statusLabel(!!bridge?.password)),
       row('Mail-Dienst', url),
+      row('Schlagwort „erledigt“', keyword),
+      el(
+        'p',
+        { class: 'muted' },
+        'Dieses Schlagwort wird nach dem Hochladen an der E-Mail gesetzt; so markierte E-Mails werden in der Liste ausgeblendet. ' +
+          'Einzutragen ist der Schlüssel, unter dem Thunderbird das Schlagwort speichert, meist der Name in Kleinbuchstaben (ERLEDIGT → erledigt). ' +
+          'Nachsehen lässt er sich in Thunderbird unter Einstellungen → Allgemein → Konfiguration bearbeiten, Suche nach „mailnews.tags.“.',
+      ),
       error,
     ),
     el('button', { type: 'submit', class: 'primary' }, 'Postfach speichern'),
@@ -110,6 +127,10 @@ function renderMailBridge(bridge: MailBridgeSettings | undefined): HTMLElement {
     try {
       const value = url.value.trim();
       const origin = mailBridgeOrigin(value);
+      const kw = keyword.value.trim();
+      if (kw && !isValidKeyword(kw)) {
+        throw new Error('Das Schlagwort darf keine Leerzeichen, Umlaute oder die Zeichen ( ) { % * " \\ ] enthalten.');
+      }
       // permissions.request muss direkt aus der Benutzeraktion heraus aufgerufen werden.
       const granted = await chrome.permissions.request({ origins: [`${origin}/*`] });
       if (!granted) throw new Error(`Der Zugriff auf ${origin} wurde nicht erlaubt.`);
@@ -118,6 +139,7 @@ function renderMailBridge(bridge: MailBridgeSettings | undefined): HTMLElement {
           url: value,
           user: user.value.trim(),
           password: password.value || bridge?.password || '',
+          keyword: kw,
         },
       });
       await render();

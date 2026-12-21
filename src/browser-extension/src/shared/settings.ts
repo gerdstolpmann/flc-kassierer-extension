@@ -17,6 +17,27 @@ export interface MailBridgeSettings {
   /** IMAP-Benutzername, meist die E-Mail-Adresse. */
   user: string;
   password: string;
+  /**
+   * Schlagwort (IMAP-Keyword), das nach dem Hochladen an der Nachricht
+   * gesetzt wird. Fehlt es, gilt DEFAULT_DONE_KEYWORD; leer heißt: keins setzen.
+   */
+  keyword?: string;
+}
+
+/**
+ * Thunderbird speichert ein selbst angelegtes Schlagwort unter einem
+ * Schlüssel, meist dem Namen in Kleinbuchstaben ("ERLEDIGT" → "erledigt").
+ */
+export const DEFAULT_DONE_KEYWORD = 'erledigt';
+
+/** Liefert das Schlagwort für erledigte Nachrichten; leer heißt: keins. */
+export function doneKeyword(bridge: MailBridgeSettings): string {
+  return (bridge.keyword ?? DEFAULT_DONE_KEYWORD).trim();
+}
+
+/** Prüft, ob ein Schlagwort ein gültiges IMAP-Keyword ist (wie in der mail-bridge). */
+export function isValidKeyword(keyword: string): boolean {
+  return /^[\x21-\x7e]{1,64}$/.test(keyword) && !/[(){%*"\\\]]/.test(keyword);
 }
 
 export interface Settings {

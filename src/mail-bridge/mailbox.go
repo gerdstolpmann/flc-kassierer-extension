@@ -43,6 +43,9 @@ type Attachment struct {
 	Subject  string    `json:"subject"`
 	Date     time.Time `json:"date"`
 	Filename string    `json:"filename"`
+	// Keywords sind die Schlagworte der Nachricht (IMAP-Keywords ohne
+	// System-Flags wie \Seen), z.B. die Thunderbird-Schlagworte.
+	Keywords []string `json:"keywords"`
 }
 
 var (
@@ -50,6 +53,10 @@ var (
 	ErrNotFound = errors.New("Anhang nicht gefunden")
 	// ErrAuth wird geliefert, wenn der IMAP-Server die Anmeldung ablehnt.
 	ErrAuth = errors.New("IMAP-Anmeldung fehlgeschlagen: Benutzername oder Passwort falsch")
+	// ErrInvalidKeyword wird geliefert, wenn ein Schlagwort kein gültiges IMAP-Keyword ist.
+	ErrInvalidKeyword = errors.New("ungültiges Schlagwort: erlaubt sind 1 bis 64 Zeichen ohne Leerzeichen und ohne ( ) { % * \" \\ ]")
+	// ErrKeywordsUnsupported wird geliefert, wenn der Ordner keine eigenen Schlagworte speichert.
+	ErrKeywordsUnsupported = errors.New("der IMAP-Ordner speichert keine eigenen Schlagworte")
 )
 
 var wordDecoder = &mime.WordDecoder{CharsetReader: charset.Reader}
@@ -61,10 +68,11 @@ type Mailbox struct {
 	cfg IMAPConfig
 }
 
-// connect baut die Verbindung auf und öffnet den Ordner schreibgeschützt.
+// connect baut die Verbindung auf und öffnet den Ordner, für das Lesen
+// schreibgeschützt (EXAMINE), sonst mit SELECT.
 // Die zurückgegebene Funktion beendet die Verbindung; sie wird außerdem
 // geschlossen, sobald ctx abgebrochen wird.
-func (m *Mailbox) connect(ctx context.Context, creds Credentials) (*imapclient.Client, *imap.SelectData, func(), error) {
+func (m *Mailbox) connect(ctx context.Context, creds Credentials, readOnly bool) (*imapclient.Client, *imap.SelectData, func(), error) {
 	opts := &imapclient.Options{WordDecoder: wordDecoder, TLSConfig: m.cfg.tlsConfig}
 	var (
 		c   *imapclient.Client
@@ -95,7 +103,7 @@ func (m *Mailbox) connect(ctx context.Context, creds Credentials) (*imapclient.C
 		}
 		return nil, nil, nil, fmt.Errorf("IMAP-Anmeldung fehlgeschlagen: %w", err)
 	}
-	sel, err := c.Select(m.cfg.Mailbox, &imap.SelectOptions{ReadOnly: true}).Wait()
+	sel, err := c.Select(m.cfg.Mailbox, &imap.SelectOptions{ReadOnly: readOnly}).Wait()
 	if err != nil {
 		closeFn()
 		return nil, nil, nil, fmt.Errorf("Ordner %q kann nicht geöffnet werden: %w", m.cfg.Mailbox, err)
@@ -105,7 +113,7 @@ func (m *Mailbox) connect(ctx context.Context, creds Credentials) (*imapclient.C
 
 // ListPDFAttachments liefert alle PDF-Anhänge der neuesten Nachrichten.
 func (m *Mailbox) ListPDFAttachments(ctx context.Context, creds Credentials) ([]Attachment, error) {
-	c, sel, closeFn, err := m.connect(ctx, creds)
+	c, sel, closeFn, err := m.connect(ctx, creds, true)
 	if err != nil {
 		return nil, err
 	}
@@ -124,6 +132,7 @@ func (m *Mailbox) ListPDFAttachments(ctx context.Context, creds Credentials) ([]
 
 	msgs, err := c.Fetch(seq, &imap.FetchOptions{
 		UID:           true,
+		Flags:         true,
 		Envelope:      true,
 		BodyStructure: &imap.FetchItemBodyStructure{Extended: true},
 	}).Collect()
@@ -137,6 +146,7 @@ func (m *Mailbox) ListPDFAttachments(ctx context.Context, creds Credentials) ([]
 		if msg.BodyStructure == nil {
 			continue
 		}
+		keywords := keywordsOf(msg.Flags)
 		var from, subject string
 		var date time.Time
 		if env := msg.Envelope; env != nil {
@@ -161,6 +171,7 @@ func (m *Mailbox) ListPDFAttachments(ctx context.Context, creds Credentials) ([]
 					Subject:  subject,
 					Date:     date,
 					Filename: filename,
+					Keywords: keywords,
 				})
 			}
 			return true
@@ -175,7 +186,7 @@ func (m *Mailbox) Download(ctx context.Context, creds Credentials, id string) (f
 	if err != nil {
 		return "", nil, ErrNotFound
 	}
-	c, sel, closeFn, err := m.connect(ctx, creds)
+	c, sel, closeFn, err := m.connect(ctx, creds, true)
 	if err != nil {
 		return "", nil, err
 	}
@@ -212,6 +223,83 @@ func (m *Mailbox) Download(ctx context.Context, creds Credentials, id string) (f
 		return "", nil, fmt.Errorf("Anhang kann nicht dekodiert werden: %w", err)
 	}
 	return filename, data, nil
+}
+
+// AddKeyword setzt ein Schlagwort (IMAP-Keyword) an der Nachricht, zu der
+// der Anhang gehört. Das ist der einzige schreibende Zugriff der mail-bridge;
+// ist das Schlagwort schon gesetzt, ändert sich nichts.
+func (m *Mailbox) AddKeyword(ctx context.Context, creds Credentials, id, keyword string) error {
+	if !validKeyword(keyword) {
+		return ErrInvalidKeyword
+	}
+	uidValidity, uid, _, err := parseID(id)
+	if err != nil {
+		return ErrNotFound
+	}
+	c, sel, closeFn, err := m.connect(ctx, creds, false)
+	if err != nil {
+		return err
+	}
+	defer closeFn()
+	if sel.UIDValidity != uidValidity {
+		return ErrNotFound
+	}
+	if !keywordAllowed(sel.PermanentFlags, keyword) {
+		return ErrKeywordsUnsupported
+	}
+
+	// STORE meldet keinen Fehler für unbekannte UIDs, daher vorher prüfen.
+	uids := imap.UIDSetNum(uid)
+	msgs, err := c.Fetch(uids, &imap.FetchOptions{UID: true}).Collect()
+	if err != nil {
+		return fmt.Errorf("Nachricht kann nicht gelesen werden: %w", err)
+	}
+	if len(msgs) != 1 {
+		return ErrNotFound
+	}
+	store := &imap.StoreFlags{Op: imap.StoreFlagsAdd, Silent: true, Flags: []imap.Flag{imap.Flag(keyword)}}
+	if err := c.Store(uids, store, nil).Close(); err != nil {
+		return fmt.Errorf("Schlagwort kann nicht gesetzt werden: %w", err)
+	}
+	return nil
+}
+
+// keywordsOf liefert die Schlagworte aus den Flags einer Nachricht.
+func keywordsOf(flags []imap.Flag) []string {
+	keywords := []string{}
+	for _, f := range flags {
+		if !strings.HasPrefix(string(f), "\\") {
+			keywords = append(keywords, string(f))
+		}
+	}
+	return keywords
+}
+
+// validKeyword prüft, ob ein Schlagwort ein IMAP-Atom ohne führenden Backslash ist (RFC 3501).
+func validKeyword(keyword string) bool {
+	if keyword == "" || len(keyword) > 64 {
+		return false
+	}
+	for _, r := range keyword {
+		if r <= 0x20 || r >= 0x7f || strings.ContainsRune(`(){%*"\]`, r) {
+			return false
+		}
+	}
+	return true
+}
+
+// keywordAllowed prüft anhand von PERMANENTFLAGS, ob der Server das
+// Schlagwort dauerhaft speichert. Ohne Angabe entscheidet der Server selbst.
+func keywordAllowed(permanent []imap.Flag, keyword string) bool {
+	if permanent == nil {
+		return true
+	}
+	for _, f := range permanent {
+		if f == imap.FlagWildcard || strings.EqualFold(string(f), keyword) {
+			return true
+		}
+	}
+	return false
 }
 
 // pdfFilename prüft, ob ein Teil ein PDF-Anhang ist, und liefert den Dateinamen.

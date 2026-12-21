@@ -4,6 +4,10 @@
 //	GET /healthz                  → 200, ohne Anmeldung
 //	GET /v1/attachments           → JSON-Liste der PDF-Anhänge
 //	GET /v1/attachments/{id}      → Inhalt des Anhangs (application/pdf)
+//	POST /v1/attachments/{id}/keyword
+//	                              → setzt an der Nachricht des Anhangs ein
+//	                                Schlagwort; Body {"keyword": "erledigt"},
+//	                                Antwort 204
 //
 // Der IMAP-Server ist fest konfiguriert; jeder Benutzer meldet sich mit
 // seinen eigenen IMAP-Zugangsdaten an, die per HTTP Basic Auth
@@ -67,6 +71,7 @@ func envOr(name, fallback string) string {
 type mailSource interface {
 	ListPDFAttachments(ctx context.Context, creds Credentials) ([]Attachment, error)
 	Download(ctx context.Context, creds Credentials, id string) (string, []byte, error)
+	AddKeyword(ctx context.Context, creds Credentials, id, keyword string) error
 }
 
 // newHandler baut die HTTP-Routen auf. `mb` ist ein Interface, damit sich der
@@ -96,6 +101,20 @@ func newHandler(mb mailSource) http.Handler {
 		w.Header().Set("Content-Length", strconv.Itoa(len(data)))
 		_, _ = w.Write(data)
 	}))
+	mux.Handle("POST /v1/attachments/{id}/keyword", withCredentials(func(w http.ResponseWriter, r *http.Request, creds Credentials) {
+		var body struct {
+			Keyword string `json:"keyword"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&body); err != nil {
+			writeError(w, r, http.StatusBadRequest, errors.New("Body muss JSON der Form {\"keyword\": \"…\"} sein"))
+			return
+		}
+		if err := mb.AddKeyword(r.Context(), creds, r.PathValue("id"), body.Keyword); err != nil {
+			writeMailError(w, r, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
 	return mux
 }
 
@@ -119,6 +138,10 @@ func writeMailError(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, r, http.StatusUnauthorized, err)
 	case errors.Is(err, ErrNotFound):
 		writeError(w, r, http.StatusNotFound, err)
+	case errors.Is(err, ErrInvalidKeyword):
+		writeError(w, r, http.StatusBadRequest, err)
+	case errors.Is(err, ErrKeywordsUnsupported):
+		writeError(w, r, http.StatusConflict, err)
 	default:
 		writeError(w, r, http.StatusBadGateway, err)
 	}

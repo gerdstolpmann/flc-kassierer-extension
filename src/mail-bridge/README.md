@@ -5,8 +5,10 @@ Browser-Erweiterung bereitstellt. Browser-Erweiterungen können keine
 TCP-Verbindungen öffnen und daher nicht direkt per IMAP auf ein Postfach
 zugreifen; Netcup bietet weder JMAP noch eine HTTP-API für Postfächer an.
 
-Der Dienst greift nur lesend auf das Postfach zu (Ordner wird mit `EXAMINE`
-geöffnet, Anhänge mit `BODY.PEEK` gelesen).
+Der Dienst liest das Postfach schreibgeschützt (Ordner wird mit `EXAMINE`
+geöffnet, Anhänge mit `BODY.PEEK` gelesen). Einziger schreibender Zugriff ist
+das Setzen eines Schlagworts (IMAP-Keyword, z.B. ein Thunderbird-Schlagwort)
+an einer Nachricht; der Dienst löscht und verschiebt nichts.
 
 Der IMAP-Server wird beim Dienst konfiguriert; alle Benutzer melden sich an
 demselben Server an. Benutzername und Passwort gibt jeder Benutzer in der
@@ -21,12 +23,14 @@ Basic Auth (`Authorization: Basic base64(benutzer:passwort)`).
 | Aufruf | Ergebnis |
 |---|---|
 | `GET /healthz` | `200`, ohne Anmeldung (für Health-Checks) |
-| `GET /v1/attachments` | `{"attachments":[{"id","from","subject","date","filename"}]}` – PDF-Anhänge der neuesten `MAX_MESSAGES` Nachrichten, neueste zuerst |
+| `GET /v1/attachments` | `{"attachments":[{"id","from","subject","date","filename","keywords"}]}` – PDF-Anhänge der neuesten `MAX_MESSAGES` Nachrichten, neueste zuerst; `keywords` sind die Schlagworte der Nachricht |
 | `GET /v1/attachments/{id}` | Inhalt des Anhangs als `application/pdf` |
+| `POST /v1/attachments/{id}/keyword` | Body `{"keyword":"erledigt"}`; setzt das Schlagwort an der Nachricht des Anhangs, Antwort `204` |
 
 Fehler werden als `{"error": "…"}` geliefert: `401` (Zugangsdaten fehlen
-oder IMAP-Anmeldung abgelehnt), `404` (Anhang nicht gefunden) oder `502`
-(sonstiger IMAP-Fehler). Nach einer abgelehnten Anmeldung antwortet der
+oder IMAP-Anmeldung abgelehnt), `404` (Anhang nicht gefunden), `400`
+(ungültiges Schlagwort), `409` (der Ordner speichert keine eigenen
+Schlagworte) oder `502` (sonstiger IMAP-Fehler). Nach einer abgelehnten Anmeldung antwortet der
 Dienst mit einer Sekunde Verzögerung, um das Durchprobieren von Passwörtern
 zu bremsen.
 Als PDF gilt ein Teil mit Typ `application/pdf` oder einem Dateinamen auf `.pdf`.
