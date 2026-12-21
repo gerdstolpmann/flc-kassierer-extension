@@ -34,6 +34,12 @@ Typprüfung:
 npm run typecheck
 ```
 
+Firefox-Version mit `web-ext lint` prüfen (nach dem Build):
+
+```bash
+npm run lint:firefox
+```
+
 ### In den Browser laden
 
 **Chrome:** `chrome://extensions` öffnen → „Entwicklermodus“ einschalten →
@@ -50,6 +56,24 @@ npx web-ext run --source-dir dist/firefox
 ```
 
 Ein Klick auf das Erweiterungssymbol öffnet die Startseite in einem neuen Tab.
+
+### GitHub Actions
+
+Der Workflow [`.github/workflows/browser-extension.yml`](../../.github/workflows/browser-extension.yml)
+führt bei Pull Requests und auf `main` Typprüfung, Build und `web-ext lint`
+aus. Die fertigen ZIP-Dateien für Chrome und Firefox (ohne Source-Maps) stehen
+auf der Seite des Workflow-Laufs unter „Artifacts“ zum Download bereit.
+
+Für ein Release die Version in `package.json` erhöhen, mergen und taggen;
+der Workflow legt dann ein GitHub-Release mit beiden ZIP-Dateien an:
+
+```bash
+git tag extension-v0.2.0
+```
+
+```bash
+git push origin extension-v0.2.0
+```
 
 ## Aufbau
 

@@ -10,12 +10,14 @@
     "build": "npm run build:chrome && npm run build:firefox",
     "build:chrome": "vite build --mode chrome",
     "build:firefox": "vite build --mode firefox",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
+    "lint:firefox": "web-ext lint --source-dir dist/firefox --warnings-as-errors"
   },
   "devDependencies": {
     "@types/chrome": "^0.3.10",
     "@types/node": "^22.20.8",
     "typescript": "^7.1.2",
-    "vite": "^8.4.5"
+    "vite": "^8.4.5",
+    "web-ext": "^10.10.0"
   }
 }

@@ -1,0 +1,99 @@
+# Prüft und baut die Browser-Erweiterung für Chrome und Firefox.
+#
+# - Pull Requests und Push auf main: Typprüfung, Build, web-ext lint;
+#   die ZIP-Dateien stehen als Artefakte des Laufs zum Download bereit
+# - Git-Tag "extension-v1.2.3": zusätzlich GitHub-Release mit beiden ZIP-Dateien
+#   (die Version muss mit "version" in src/browser-extension/package.json übereinstimmen)
+name: browser-extension
+
+on:
+  push:
+    branches: [main]
+    tags: ['extension-v*']
+    paths:
+      - 'src/browser-extension/**'
+      - '.github/workflows/browser-extension.yml'
+  pull_request:
+    paths:
+      - 'src/browser-extension/**'
+      - '.github/workflows/browser-extension.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: src/browser-extension
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/browser-extension/package-lock.json
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm run lint:firefox
+
+      - name: Version bestimmen
+        id: version
+        run: echo "version=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
+
+      - name: ZIP-Dateien erstellen (ohne Source-Maps)
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p packages
+          for target in chrome firefox; do
+            (cd "dist/$target" && zip -r -q "../../packages/flc-kassierer-$target-$VERSION.zip" . -x '*.map')
+          done
+          ls -l packages
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: browser-extension-${{ steps.version.outputs.version }}
+          path: src/browser-extension/packages/*.zip
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/extension-v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Tag gegen package.json prüfen
+        working-directory: .
+        env:
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          if [ "$TAG" != "extension-v$VERSION" ]; then
+            echo "::error::Tag $TAG passt nicht zur Version $VERSION in package.json"
+            exit 1
+          fi
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: browser-extension-${{ needs.build.outputs.version }}
+          path: packages
+
+      - name: GitHub-Release erstellen
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" packages/*.zip --repo "$GITHUB_REPOSITORY" --title "Browser-Erweiterung $TAG" --generate-notes
