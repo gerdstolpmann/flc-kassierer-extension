@@ -67,8 +67,8 @@ nicht-privilegierter Benutzer.
 
 Eine fertige Compose-Datei liegt in
 [`doc/mail-bridge-compose.yaml`](../../doc/mail-bridge-compose.yaml). Sie
-startet das veröffentlichte Image und bietet optional Caddy für HTTPS mit
-automatischem Let's-Encrypt-Zertifikat (`--profile https`). Die Anleitung
+startet das veröffentlichte Image, nur lokal erreichbar auf
+`127.0.0.1:8080`; HTTPS übernimmt der vorhandene Reverse-Proxy. Die Anleitung
 steht als Kommentar in der Datei.
 
 ### Fertiges Image aus GitHub Actions

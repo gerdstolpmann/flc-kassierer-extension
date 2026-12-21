@@ -7,25 +7,17 @@
 #   IMAP_SECURITY=tls                   # "tls" (Port 993) oder "starttls" (Port 143)
 #   IMAP_MAILBOX=INBOX
 #   MAX_MESSAGES=500
-#   MAIL_BRIDGE_DOMAIN=mailbridge.flc-cloud.de   # nur für Variante B
 #
 # Benutzername und Passwort gibt jeder Benutzer in der Browser-Erweiterung ein;
 # sie werden hier nicht konfiguriert.
 #
-# Der Dienst muss über HTTPS erreichbar sein. Zwei Varianten:
+# HTTPS übernimmt der vorhandene Reverse-Proxy der Umgebung: Er leitet
+# https://mailbridge.flc-cloud.de an 127.0.0.1:8080 weiter. Der Dienst selbst
+# ist nur lokal erreichbar.
 #
-#   A) HTTPS stellt der Hosting-Anbieter oder ein vorhandener Reverse-Proxy
-#      bereit. Dann nur den Mail-Dienst starten; er lauscht auf
-#      127.0.0.1:8080, der Proxy leitet dorthin weiter:
+# Starten:
 #
-#        docker compose -f mail-bridge-compose.yaml up -d
-#
-#   B) Kein Proxy vorhanden: Caddy übernimmt HTTPS mit automatischem
-#      Let's-Encrypt-Zertifikat. Voraussetzung: Der DNS-Eintrag von
-#      MAIL_BRIDGE_DOMAIN zeigt auf den Server, und die Ports 80 und 443 sind
-#      frei und erreichbar.
-#
-#        docker compose -f mail-bridge-compose.yaml --profile https up -d
+#   docker compose -f mail-bridge-compose.yaml up -d
 #
 # Aktualisieren auf das neueste Image:
 #
@@ -44,7 +36,9 @@ services:
       IMAP_MAILBOX: ${IMAP_MAILBOX:-INBOX}
       MAX_MESSAGES: ${MAX_MESSAGES:-500}
       LISTEN_ADDR: ":8080"
-    # Nur lokal erreichbar; von außen geht es über HTTPS (Variante A oder B).
+    # Nur lokal erreichbar; von außen geht es über den Reverse-Proxy (HTTPS).
+    # Läuft der Proxy selbst als Container, stattdessen beide an ein
+    # gemeinsames Docker-Netzwerk hängen und "mail-bridge:8080" als Ziel nehmen.
     ports:
       - "127.0.0.1:8080:8080"
     # Härtung: Der Dienst braucht weder Schreibzugriff noch besondere Rechte.
@@ -58,33 +52,3 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  # Variante B: HTTPS mit Caddy (nur mit "--profile https").
-  caddy:
-    image: caddy:2
-    profiles: [https]
-    restart: unless-stopped
-    command:
-      - caddy
-      - reverse-proxy
-      - --from
-      - ${MAIL_BRIDGE_DOMAIN:-mailbridge.flc-cloud.de}
-      - --to
-      - mail-bridge:8080
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    volumes:
-      - caddy-data:/data
-      - caddy-config:/config
-    depends_on:
-      - mail-bridge
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
-
-volumes:
-  caddy-data:
-  caddy-config:
