@@ -158,6 +158,61 @@ func TestMailboxListAndDownload(t *testing.T) {
 	}
 }
 
+func TestMailboxAddKeyword(t *testing.T) {
+	mb := &Mailbox{cfg: startTestServer(t)}
+	ctx := context.Background()
+
+	list, err := mb.ListPDFAttachments(ctx, kasse)
+	if err != nil || len(list) != 1 {
+		t.Fatalf("Liste: %v %+v", err, list)
+	}
+	if len(list[0].Keywords) != 0 {
+		t.Errorf("anfangs keine Schlagworte erwartet: %v", list[0].Keywords)
+	}
+	id := list[0].ID
+	for range 2 { // zweimal setzen ändert nichts
+		if err := mb.AddKeyword(ctx, kasse, id, "erledigt"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list, err = mb.ListPDFAttachments(ctx, kasse)
+	if err != nil || len(list) != 1 {
+		t.Fatalf("Liste: %v %+v", err, list)
+	}
+	if kw := list[0].Keywords; len(kw) != 1 || kw[0] != "erledigt" {
+		t.Errorf("Schlagworte: %v", kw)
+	}
+
+	if err := mb.AddKeyword(ctx, kasse, id, `\Deleted`); !errors.Is(err, ErrInvalidKeyword) {
+		t.Errorf("System-Flag: erwartet ErrInvalidKeyword, erhalten %v", err)
+	}
+	_, uid, path, _ := parseID(id)
+	if err := mb.AddKeyword(ctx, kasse, formatID(4242, uid, path), "erledigt"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("falsche UIDVALIDITY: erwartet ErrNotFound, erhalten %v", err)
+	}
+	v, _, _, _ := parseID(id)
+	if err := mb.AddKeyword(ctx, kasse, formatID(v, 999, path), "erledigt"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("unbekannte UID: erwartet ErrNotFound, erhalten %v", err)
+	}
+	// Das Postfach von vorstand bleibt unberührt.
+	if err := mb.AddKeyword(ctx, vorstand, id, "erledigt"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("fremdes Postfach: erwartet ErrNotFound, erhalten %v", err)
+	}
+}
+
+func TestValidKeyword(t *testing.T) {
+	for _, ok := range []string{"erledigt", "$label1", "Erledigt_2026", "a-b.c"} {
+		if !validKeyword(ok) {
+			t.Errorf("%q sollte gültig sein", ok)
+		}
+	}
+	for _, bad := range []string{"", "mit leer", `\Seen`, "a(b", "a*", "a%", `a"`, "a]", "ä", strings.Repeat("x", 65)} {
+		if validKeyword(bad) {
+			t.Errorf("%q sollte ungültig sein", bad)
+		}
+	}
+}
+
 // Jeder Benutzer sieht nur sein eigenes Postfach.
 func TestMailboxPerUser(t *testing.T) {
 	mb := &Mailbox{cfg: startTestServer(t)}

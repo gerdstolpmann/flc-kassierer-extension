@@ -8,6 +8,8 @@ import { el } from './dom';
 export interface TaskLog {
   info(message: string): void;
   success(message: string): void;
+  /** Hinweis, der den Auftrag nicht abbricht. */
+  warn(message: string): void;
   error(message: string): void;
   /** Bereich unterhalb des Protokolls für weitere Interaktionen nach "Fertig". */
   readonly resultArea: HTMLElement;
@@ -43,6 +45,7 @@ export function createTask(opts: TaskOptions): TaskHandle {
   const log: TaskLog = {
     info: (m) => add('info', m),
     success: (m) => add('success', m),
+    warn: (m) => add('warn', m),
     error: (m) => add('error', m),
     resultArea,
   };

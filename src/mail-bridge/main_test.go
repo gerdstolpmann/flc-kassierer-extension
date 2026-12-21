@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -37,9 +38,26 @@ func (f fakeSource) Download(_ context.Context, creds Credentials, id string) (s
 	return "Rechnung März.pdf", []byte("%PDF"), nil
 }
 
+func (f fakeSource) AddKeyword(_ context.Context, creds Credentials, id, keyword string) error {
+	if err := f.check(creds); err != nil {
+		return err
+	}
+	if !validKeyword(keyword) {
+		return ErrInvalidKeyword
+	}
+	if id != "1.2.3" {
+		return ErrNotFound
+	}
+	return nil
+}
+
 func do(t *testing.T, path string, creds *Credentials) *httptest.ResponseRecorder {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodGet, path, nil)
+	return doRequest(t, httptest.NewRequest(http.MethodGet, path, nil), creds)
+}
+
+func doRequest(t *testing.T, req *http.Request, creds *Credentials) *httptest.ResponseRecorder {
+	t.Helper()
 	if creds != nil {
 		req.SetBasicAuth(creds.User, creds.Password)
 	}
@@ -83,5 +101,28 @@ func TestHandler(t *testing.T) {
 	}
 	if rec := do(t, "/v1/attachments/9.9.9", &testCreds); rec.Code != http.StatusNotFound {
 		t.Errorf("unbekannte ID: %d", rec.Code)
+	}
+}
+
+func TestHandlerKeyword(t *testing.T) {
+	authFailureDelay = 0
+	post := func(id, body string, creds *Credentials) int {
+		req := httptest.NewRequest(http.MethodPost, "/v1/attachments/"+id+"/keyword", strings.NewReader(body))
+		return doRequest(t, req, creds).Code
+	}
+	for _, tc := range []struct {
+		name, id, body string
+		creds          *Credentials
+		want           int
+	}{
+		{"ok", "1.2.3", `{"keyword":"erledigt"}`, &testCreds, http.StatusNoContent},
+		{"ohne Zugangsdaten", "1.2.3", `{"keyword":"erledigt"}`, nil, http.StatusUnauthorized},
+		{"unbekannte ID", "9.9.9", `{"keyword":"erledigt"}`, &testCreds, http.StatusNotFound},
+		{"ungültiges Schlagwort", "1.2.3", `{"keyword":"mit leerzeichen"}`, &testCreds, http.StatusBadRequest},
+		{"kein JSON", "1.2.3", `erledigt`, &testCreds, http.StatusBadRequest},
+	} {
+		if got := post(tc.id, tc.body, tc.creds); got != tc.want {
+			t.Errorf("%s: erwartet %d, erhalten %d", tc.name, tc.want, got)
+		}
 	}
 }

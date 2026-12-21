@@ -7,6 +7,7 @@
  * per HTTP Basic Auth mitgeschickt:
  *   GET /v1/attachments        → { attachments: PdfAttachment[] }
  *   GET /v1/attachments/{id}   → PDF-Datei
+ *   POST /v1/attachments/{id}/keyword  {keyword} → Schlagwort an der Nachricht setzen
  */
 import { HttpError, request } from '../shared/http';
 import type { HttpResponse } from '../shared/messages';
@@ -20,6 +21,8 @@ export interface PdfAttachment {
   /** Datum der Nachricht (ISO 8601). */
   date: string;
   filename: string;
+  /** Schlagworte der Nachricht (IMAP-Keywords, z.B. aus Thunderbird). */
+  keywords: string[];
 }
 
 export interface MailSource {
@@ -27,6 +30,14 @@ export interface MailSource {
   listPdfAttachments(): Promise<PdfAttachment[]>;
   /** Lädt einen Anhang herunter. */
   downloadAttachment(attachment: PdfAttachment): Promise<Uint8Array>;
+  /** Setzt an der Nachricht des Anhangs ein Schlagwort. */
+  addKeyword(attachment: PdfAttachment, keyword: string): Promise<void>;
+}
+
+/** Prüft ohne Rücksicht auf Groß-/Kleinschreibung, ob die Nachricht das Schlagwort trägt. */
+export function hasKeyword(attachment: PdfAttachment, keyword: string): boolean {
+  const wanted = keyword.toLowerCase();
+  return attachment.keywords.some((k) => k.toLowerCase() === wanted);
 }
 
 export function createMailSource(settings: MailBridgeSettings): MailSource {
@@ -56,7 +67,28 @@ class MailBridgeSource implements MailSource {
     if (!Array.isArray(list) || !list.every(isPdfAttachment)) {
       throw new Error(`Unerwartete Antwort des Mail-Dienstes: ${JSON.stringify(res.body)}`);
     }
-    return list;
+    // Ältere Versionen der mail-bridge liefern keine Schlagworte.
+    return list.map((a) => ({ ...a, keywords: Array.isArray(a.keywords) ? a.keywords : [] }));
+  }
+
+  async addKeyword(attachment: PdfAttachment, keyword: string): Promise<void> {
+    const res = await request(
+      {
+        url: `${this.baseUrl}/v1/attachments/${encodeURIComponent(attachment.id)}/keyword`,
+        method: 'POST',
+        headers: this.headers(),
+        body: { kind: 'json', value: { keyword } },
+      },
+      { allowErrorStatus: true },
+    );
+    // Eine ältere mail-bridge kennt den Endpunkt nicht und antwortet mit
+    // einer Text-Fehlerseite statt mit JSON.
+    if ((res.status === 404 || res.status === 405) && typeof res.body === 'string') {
+      throw new Error(
+        'Der Mail-Dienst kann noch keine Schlagworte setzen. Bitte die mail-bridge auf die neueste Version aktualisieren.',
+      );
+    }
+    checkResponse(res, attachment);
   }
 
   async downloadAttachment(attachment: PdfAttachment): Promise<Uint8Array> {
@@ -109,5 +141,8 @@ function checkResponse(res: HttpResponse, attachment?: PdfAttachment): void {
 function isPdfAttachment(value: unknown): value is PdfAttachment {
   if (typeof value !== 'object' || value === null) return false;
   const v = value as Record<string, unknown>;
-  return ['id', 'from', 'subject', 'date', 'filename'].every((k) => typeof v[k] === 'string');
+  return (
+    ['id', 'from', 'subject', 'date', 'filename'].every((k) => typeof v[k] === 'string') &&
+    (v.keywords === undefined || (Array.isArray(v.keywords) && v.keywords.every((k) => typeof k === 'string')))
+  );
 }
