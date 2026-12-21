@@ -1,0 +1,151 @@
+import { HOST_PERMISSIONS, API_HOSTS } from '../../shared/hosts';
+import {
+  clearSetting,
+  DEFAULT_MAIL_BRIDGE_URL,
+  loadSettings,
+  saveSettings,
+  mailBridgeOrigin,
+  TOKEN_LABELS,
+  type MailBridgeSettings,
+  type Settings,
+  type TokenKey,
+} from '../../shared/settings';
+import { byId, el } from '../../ui/dom';
+import { renderLayout } from '../../ui/layout';
+
+renderLayout('settings');
+
+const app = byId('app');
+
+async function render(): Promise<void> {
+  const settings = await loadSettings();
+  app.replaceChildren(
+    el('h1', {}, 'Einstellungen'),
+    renderTokens(settings),
+    renderMailBridge(settings.mailBridge),
+    await renderPermissions(),
+  );
+}
+
+function statusLabel(present: boolean): HTMLElement {
+  return el('span', { class: present ? 'status present' : 'status' }, present ? '✓ gespeichert' : 'nicht gesetzt');
+}
+
+/** Token werden nie angezeigt; ein leeres Feld lässt den gespeicherten Wert unverändert. */
+function renderTokens(settings: Settings): HTMLElement {
+  const form = el('form');
+  const fieldset = el('fieldset', {}, el('legend', {}, 'API-Token'));
+  const inputs = new Map<TokenKey, HTMLInputElement>();
+
+  for (const [key, label] of Object.entries(TOKEN_LABELS) as [TokenKey, string][]) {
+    const present = !!settings[key];
+    const input = el('input', {
+      type: 'password',
+      id: key,
+      autocomplete: 'off',
+      placeholder: present ? '•••••••• (zum Überschreiben neu eingeben)' : 'Token eingeben',
+    });
+    inputs.set(key, input);
+    const remove = el('button', { type: 'button', hidden: !present }, 'Löschen');
+    remove.addEventListener('click', async () => {
+      await clearSetting(key);
+      await render();
+    });
+    fieldset.append(
+      el('div', { class: 'field' }, el('label', { for: key }, label), input, el('span', {}, statusLabel(present), ' ', remove)),
+    );
+  }
+
+  form.append(fieldset, el('button', { type: 'submit', class: 'primary' }, 'Token speichern'));
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const patch: Partial<Settings> = {};
+    for (const [key, input] of inputs) {
+      const value = input.value.trim();
+      if (value) patch[key] = value;
+    }
+    await saveSettings(patch);
+    await render();
+  });
+  return form;
+}
+
+/**
+ * Zugang zum Mail-Dienst (mail-bridge). Beim Speichern wird die
+ * Host-Berechtigung für dessen Adresse angefordert.
+ */
+function renderMailBridge(bridge: MailBridgeSettings | undefined): HTMLElement {
+  const url = el('input', { type: 'text', id: 'bridge-url', value: bridge?.url ?? DEFAULT_MAIL_BRIDGE_URL, placeholder: DEFAULT_MAIL_BRIDGE_URL });
+  const token = el('input', {
+    type: 'password',
+    id: 'bridge-token',
+    autocomplete: 'off',
+    placeholder: bridge?.token ? '•••••••• (zum Überschreiben neu eingeben)' : 'Token eingeben',
+  });
+  const error = el('p', { class: 'notice error', hidden: true });
+
+  const row = (label: string, input: HTMLElement, extra: Node | string = '') =>
+    el('div', { class: 'field' }, el('label', { for: input.id }, label), input, el('span', {}, extra));
+
+  const form = el(
+    'form',
+    {},
+    el(
+      'fieldset',
+      {},
+      el('legend', {}, 'E-Mail-Postfach (über den Mail-Dienst)'),
+      el('p', { class: 'muted' }, 'Die IMAP-Zugangsdaten werden beim Mail-Dienst hinterlegt, nicht in der Erweiterung.'),
+      row('Adresse', url),
+      row('Token', token, statusLabel(!!bridge?.token)),
+      error,
+    ),
+    el('button', { type: 'submit', class: 'primary' }, 'Mail-Dienst speichern'),
+  );
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    error.hidden = true;
+    try {
+      const value = url.value.trim();
+      const origin = mailBridgeOrigin(value);
+      // permissions.request muss direkt aus der Benutzeraktion heraus aufgerufen werden.
+      const granted = await chrome.permissions.request({ origins: [`${origin}/*`] });
+      if (!granted) throw new Error(`Der Zugriff auf ${origin} wurde nicht erlaubt.`);
+      await saveSettings({
+        mailBridge: { url: value, token: token.value.trim() || bridge?.token || '' },
+      });
+      await render();
+    } catch (err) {
+      error.textContent = err instanceof Error ? err.message : String(err);
+      error.hidden = false;
+    }
+  });
+  return form;
+}
+
+/**
+ * Firefox gewährt Host-Berechtigungen unter Manifest V3 nicht in jedem Fall
+ * automatisch. Hier kann man sie prüfen und anfordern.
+ */
+async function renderPermissions(): Promise<HTMLElement> {
+  const granted = await chrome.permissions.contains({ origins: HOST_PERMISSIONS });
+  const section = el(
+    'fieldset',
+    {},
+    el('legend', {}, 'Zugriffsrechte auf Web-Dienste'),
+    el('p', {}, 'Die Erweiterung greift auf folgende Dienste zu:'),
+    el('ul', {}, ...API_HOSTS.map((h) => el('li', {}, `${h.name}: ${h.pattern}`))),
+  );
+  if (granted) {
+    section.append(el('p', { class: 'status present' }, '✓ Alle Zugriffsrechte sind erteilt.'));
+  } else {
+    const button = el('button', { type: 'button', class: 'primary' }, 'Zugriffsrechte erteilen');
+    button.addEventListener('click', async () => {
+      await chrome.permissions.request({ origins: HOST_PERMISSIONS });
+      await render();
+    });
+    section.append(el('p', { class: 'notice error' }, 'Nicht alle Zugriffsrechte sind erteilt.'), button);
+  }
+  return section;
+}
+
+void render();

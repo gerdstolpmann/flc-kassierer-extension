@@ -1,0 +1,79 @@
+/**
+ * Zugriff auf die Einstellungen (API-Token, E-Mail-Postfach) in
+ * `chrome.storage.local`.
+ */
+
+/**
+ * Zugang zum Dienst mail-bridge (src/mail-bridge), der das IMAP-Postfach
+ * per HTTP bereitstellt. Die IMAP-Zugangsdaten liegen beim Dienst.
+ */
+/** Adresse des Mail-Dienstes des FLC (steht auch in src/shared/hosts.ts). */
+export const DEFAULT_MAIL_BRIDGE_URL = 'https://mailbridge.flc-cloud.de';
+
+export interface MailBridgeSettings {
+  /** Basis-URL, z.B. "https://mail-bridge.example.org". */
+  url: string;
+  token: string;
+}
+
+export interface Settings {
+  pretixToken?: string;
+  mollieToken?: string;
+  sumupToken?: string;
+  easyvereinToken?: string;
+  mailBridge?: MailBridgeSettings;
+}
+
+export type TokenKey = 'pretixToken' | 'mollieToken' | 'sumupToken' | 'easyvereinToken';
+
+export const TOKEN_LABELS: Record<TokenKey, string> = {
+  pretixToken: 'pretix-Token',
+  mollieToken: 'Mollie-Token',
+  sumupToken: 'SumUp-Token',
+  easyvereinToken: 'easyVerein-Token',
+};
+
+const KEYS: (keyof Settings)[] = [
+  'pretixToken',
+  'mollieToken',
+  'sumupToken',
+  'easyvereinToken',
+  'mailBridge',
+];
+
+export async function loadSettings(): Promise<Settings> {
+  return (await chrome.storage.local.get(KEYS)) as Settings;
+}
+
+/** Speichert die übergebenen Werte; nicht angegebene Werte bleiben erhalten. */
+export async function saveSettings(patch: Partial<Settings>): Promise<void> {
+  await chrome.storage.local.set(patch);
+}
+
+export async function clearSetting(key: keyof Settings): Promise<void> {
+  await chrome.storage.local.remove(key);
+}
+
+export function isMailBridgeConfigured(
+  bridge: MailBridgeSettings | undefined,
+): bridge is MailBridgeSettings {
+  return !!bridge && !!bridge.url && !!bridge.token;
+}
+
+/**
+ * Prüft die Basis-URL des Mail-Dienstes und liefert ihren Origin.
+ * Erlaubt ist HTTPS sowie HTTP nur für localhost (Entwicklung).
+ */
+export function mailBridgeOrigin(url: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error(`Ungültige URL: ${url}`);
+  }
+  const local = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+  if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && local)) {
+    throw new Error('Die Adresse des Mail-Dienstes muss mit https:// beginnen.');
+  }
+  return parsed.origin;
+}

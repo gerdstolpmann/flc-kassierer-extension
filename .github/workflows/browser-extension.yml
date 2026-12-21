@@ -1,0 +1,173 @@
+# Prüft und baut die Browser-Erweiterung für Chrome und Firefox.
+#
+# - Pull Requests und Push auf main: Typprüfung, Build, web-ext lint;
+#   die ZIP-Dateien stehen als Artefakte des Laufs zum Download bereit
+# - Git-Tag "extension-v1.2.3": zusätzlich
+#     * Firefox-Version bei addons.mozilla.org "unlisted" signieren lassen
+#       (Zugangsdaten im Environment "Mozilla-AddOn": Secrets MOZILLA_USER = JWT issuer,
+#       MOZILLA_TOKEN = JWT secret)
+#     * GitHub-Release mit Chrome-ZIP, Firefox-ZIP und signierter Firefox-XPI
+#   (die Version muss mit "version" in src/browser-extension/package.json übereinstimmen)
+name: browser-extension
+
+on:
+  push:
+    branches: [main]
+    tags: ['extension-v*']
+    paths:
+      - 'src/browser-extension/**'
+      - '.github/workflows/browser-extension.yml'
+  pull_request:
+    paths:
+      - 'src/browser-extension/**'
+      - '.github/workflows/browser-extension.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: src/browser-extension
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/browser-extension/package-lock.json
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm run lint:firefox
+
+      - name: Version bestimmen
+        id: version
+        run: echo "version=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
+
+      - name: ZIP-Dateien erstellen (ohne Source-Maps)
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p packages
+          for target in chrome firefox; do
+            (cd "dist/$target" && zip -r -q "../../packages/flc-kassierer-$target-$VERSION.zip" . -x '*.map')
+          done
+          ls -l packages
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: browser-extension-${{ steps.version.outputs.version }}
+          path: src/browser-extension/packages/*.zip
+          if-no-files-found: error
+
+  check-tag:
+    if: startsWith(github.ref, 'refs/tags/extension-v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tag gegen package.json prüfen
+        working-directory: .
+        env:
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          if [ "$TAG" != "extension-v$VERSION" ]; then
+            echo "::error::Tag $TAG passt nicht zur Version $VERSION in package.json"
+            exit 1
+          fi
+
+  sign-firefox:
+    needs: [build, check-tag]
+    runs-on: ubuntu-latest
+    environment: Mozilla-AddOn
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/browser-extension/package-lock.json
+      - run: npm ci
+
+      # Actions ignorieren defaults.run.working-directory, daher voller Pfad.
+      - uses: actions/download-artifact@v8
+        with:
+          name: browser-extension-${{ needs.build.outputs.version }}
+          path: src/browser-extension/packages
+
+      # Genau die im build-Job gebauten Dateien signieren lassen.
+      - name: Firefox-Paket entpacken
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: unzip -q "packages/flc-kassierer-firefox-$VERSION.zip" -d firefox-dist
+
+      # Der Code ist von Vite gebündelt; Mozilla verlangt dann den lesbaren Quellcode.
+      - name: Quellcode-Archiv erstellen
+        run: git archive --format=zip -o source-code.zip "HEAD:src/browser-extension"
+
+      - name: Bei addons.mozilla.org signieren lassen (unlisted)
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.MOZILLA_USER }}
+          AMO_JWT_SECRET: ${{ secrets.MOZILLA_TOKEN }}
+        run: |
+          npx web-ext sign \
+            --source-dir firefox-dist \
+            --artifacts-dir signed \
+            --channel unlisted \
+            --upload-source-code source-code.zip \
+            --approval-timeout 900000 \
+            --api-key "$AMO_JWT_ISSUER" \
+            --api-secret "$AMO_JWT_SECRET"
+
+      - name: Signierte Datei umbenennen
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          shopt -s nullglob
+          files=(signed/*.xpi)
+          if [ "${#files[@]}" -ne 1 ]; then
+            echo "::error::Erwartet genau eine signierte .xpi-Datei, gefunden: ${#files[@]}"
+            exit 1
+          fi
+          mv "${files[0]}" "signed/flc-kassierer-firefox-$VERSION.xpi"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: firefox-signed-${{ needs.build.outputs.version }}
+          path: src/browser-extension/signed/*.xpi
+          if-no-files-found: error
+
+  release:
+    needs: [build, sign-firefox]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: browser-extension-${{ needs.build.outputs.version }}
+          path: packages
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: firefox-signed-${{ needs.build.outputs.version }}
+          path: packages
+
+      - name: GitHub-Release erstellen
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" packages/* --repo "$GITHUB_REPOSITORY" --title "Browser-Erweiterung $TAG" --generate-notes
