@@ -15,14 +15,23 @@ setzen.
 ## `invoice`-Endpunkt
 
 Zum Hochladen eines Belegbilds ist wie folgt vorzugehen:
- - Eine neue Rechnung wird als Entwurf erzeugt (is_draft auf true gesetzt),
+ - Eine neue Rechnung wird als Entwurf erzeugt (isDraft auf true gesetzt),
    jedoch noch ohne Belegbild. Der HTTP-Response hat Status 201.
    Im Response-Body (JSON) findet sich die ID der Rechnung (Feld "id").
  - Ein PATCH-Request für die Rechnung wird gesendet (nach
    /api/v3.0/invoice/<id>). Der Body dieses Requests enthält das Belegbild.
-   Die Kodierung ist multipart/form-data. Es muss auch ein Content-Disposition-
-   Header geschickt werden (mit dem Dateinamen).
+   Die Kodierung ist multipart/form-data, das Formularfeld heißt "path". Es
+   muss auch ein Content-Disposition-Header geschickt werden, z.B.
+   `Content-Disposition: name="file"; filename="beleg.pdf"`.
  - Falls gewünscht, kann der Entwurfsmodus nun gelöscht werden. Hierzu einen
-   weiteren PATCH-Request senden, diesmal als JSON-Request, und is_draft
+   weiteren PATCH-Request senden, diesmal als JSON-Request, und isDraft
    auf false setzen.
+
+Hinweise zu Feldnamen und Werten:
+ - JSON-Felder werden in camelCase geschrieben (isDraft, isReceipt, …).
+   Unbekannte Felder (z.B. is_draft) ignoriert die API stillschweigend.
+ - Aufzählungswerte werden klein geschrieben, z.B. "kind": "expense";
+   "Expense" wird mit HTTP 400 abgelehnt.
+ - Abgeglichen mit der Python-Bibliothek python-easyverein
+   (https://github.com/waza-ari/python-easyverein).
 
