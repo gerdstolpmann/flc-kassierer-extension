@@ -1,0 +1,61 @@
+# Spezifikation der Browser-Erweiterung
+
+Die Browser-Erweiterung soll für Manifest V3 entwickelt werden
+und sowohl unter Google Chrome als auch Mozilla Firfox lauffähig sein.
+Es werden mehrere Funktionen entwickelt, die jeweils auf einer
+Unterseite der Erweiterung dargestellt werden.
+
+# Unterseite "Einstellungen"
+
+Hier sollen API-Token eingegeben werden können. Diese werden im Browser
+als "chrome.storage" gespeichert. Nachdem die Token einmal eingegeben
+sind, wird nur angezeigt, dass sie vorhanden sind (wie Passwort-Feld).
+Man kann sie aber jederzeit überschreiben.
+
+Folgende Token können eingegeben werden:
+ - pretix-Token
+ - Mollie-Token
+ - SumUp-Token
+ - easyVerein-Token
+
+Außerdem:
+ - Alle Angeben, die für den Zugriff auf ein E-Mail-Postfach notwendig sind
+   (Zugriff per IMAP)
+
+# Generelles Layout der Funktions-Unterseiten
+
+Die folgenden Unterseiten sind alle so aufgebaut, dass ein Auftrag eingegeben
+werden kann, und man dann auf einen "LOS"-Button klicken kann, damit der Auftrag
+ausgeführt wird. Sobald dies geschehen ist, wird der Button ausgegraut, und auf
+der restlichen Seite erscheint unter dem Button ein Ausführungsprotokoll. Falls
+die Ausführung erfolgreich ist, wird "Fertig" angezeigt. Ggf. gibt es dann weitere
+Interaktionen. Falls die Ausführung nicht erfolgreich ist (z.B. fehlgeschlagener
+HTTP-Request, oder ein unerwartetes Datenformat), wird dies in rot angezeigt.
+Der Auftrag kann dann korrigiert werden.
+
+Die Unterseiten sollen ein einheitliches Design haben, und durch
+eine gemeinsame CSS-Datei gestaltet werden.
+
+# Unterseite "E-Mail-Rechnungen hochladen"
+
+Eingabe des Auftrags:
+
+Falls kein E-Mail-Server in den Einstellungen konfiguriert ist, wird nur angezeigt,
+dass aus diesem Grund kein Auftrag erstellt werden kann. Falls kein easyVerein-Token
+in den Einstellungen konfiguriert ist, wird nur angezeigt, dass das easyVerein-Token
+fehlt.
+
+Ansonsten: Die E-Mails aus der Inbox des Servers werden eingelesen. Es werden alle
+Nachrichten herausgefiltert, die herunterladbare Anhänge im PDF-Format haben.
+Es wird eine Tabelle angezeigt, die für jede Nachricht anzeigt: Absenderadresse,
+Betreff, Name des Anhangs.
+
+Jeder Anhang kann durch eine Checkbox ausgewählt werden (Multi-Select). Unter der
+Tabelle steht "Jetzt ausgewählte Anhänge nach easyVerein hochladen?" und dann der
+LOS-Button.
+
+Ausführung des Auftrags: Die ausgewählten PDF-Anhänge werden heruntergeladen und
+in das easyVerein-System als Rechnungsentwürfe hochgeladen (per "invoice"-API).
+Der Typ der Rechnung wird auf "Ausgabe" gestellt (is_receipt auf true setzen,
+sowie "kind" auf "Expense"). Das is_draft-Feld wird auf
+true gesetzt. Ansonsten werden keine Metadaten angegeben.
