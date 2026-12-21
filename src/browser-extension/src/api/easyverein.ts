@@ -1,16 +1,18 @@
 /**
  * Client für die easyVerein-API (v3.0).
  * Doku: https://docs.easyverein.com/api/reference/ (siehe doc/API-Anmerkungen.md)
+ *
+ * Feldnamen und Werte abgeglichen mit der Python-Bibliothek python-easyverein
+ * (https://github.com/waza-ari/python-easyverein, models/invoice.py und
+ * modules/invoice.py): JSON-Felder in camelCase, Aufzählungswerte klein
+ * geschrieben, Belegbild im Formularfeld "path".
  */
 import { request } from '../shared/http';
 
 const BASE_URL = 'https://easyverein.com/api/v3.0';
 
-/**
- * Name des Formularfelds für das Belegbild beim PATCH auf eine Rechnung.
- * TODO: gegen die easyVerein-Dokumentation prüfen.
- */
-const INVOICE_FILE_FIELD = 'file';
+/** Name des Formularfelds für das Belegbild beim PATCH auf eine Rechnung. */
+const INVOICE_FILE_FIELD = 'path';
 
 export class EasyVereinClient {
   constructor(private readonly token: string) {}
@@ -25,9 +27,8 @@ export class EasyVereinClient {
       url: `${BASE_URL}/invoice`,
       method: 'POST',
       headers: this.headers(),
-      // Feldnamen gemäß doc/Spezifikation.md.
-      // TODO: gegen die easyVerein-Dokumentation prüfen (ggf. camelCase).
-      body: { kind: 'json', value: { is_draft: true, is_receipt: true, kind: 'Expense' } },
+      // Unbekannte Felder ignoriert die API stillschweigend; daher camelCase beachten.
+      body: { kind: 'json', value: { isDraft: true, isReceipt: true, kind: 'expense' } },
     });
     const id = (res.body as { id?: unknown } | null)?.id;
     if (res.status !== 201 || typeof id !== 'number') {
@@ -45,7 +46,7 @@ export class EasyVereinClient {
       url: `${BASE_URL}/invoice/${invoiceId}`,
       method: 'PATCH',
       headers: this.headers({
-        'Content-Disposition': `attachment; filename="${filename.replace(/"/g, '')}"`,
+        'Content-Disposition': `name="file"; filename="${asciiFilename(filename)}"`,
       }),
       body: {
         kind: 'multipart',
@@ -67,4 +68,12 @@ export class EasyVereinClient {
     await this.uploadInvoiceFile(id, filename, pdf);
     return id;
   }
+}
+
+/**
+ * Dateiname für den Content-Disposition-Header: HTTP-Header dürfen nur
+ * ISO-8859-1 enthalten. Der vollständige Name steht im Multipart-Teil.
+ */
+function asciiFilename(filename: string): string {
+  return filename.normalize('NFKD').replace(/[^\x20-\x7e]/g, '').replace(/["\\]/g, '') || 'beleg.pdf';
 }

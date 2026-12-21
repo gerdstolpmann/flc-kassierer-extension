@@ -159,7 +159,4 @@ Auth (über HTTPS) an den Dienst geschickt.
 
 ## Offene Punkte
 
-- **easyVerein:** Feldnamen beim Anlegen der Rechnung und der Name des
-  Datei-Felds beim Hochladen sind noch gegen die API-Dokumentation zu prüfen
-  (`TODO` in `src/api/easyverein.ts`).
 - Icons fehlen noch.

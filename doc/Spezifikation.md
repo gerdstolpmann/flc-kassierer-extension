@@ -61,6 +61,6 @@ LOS-Button.
 
 Ausführung des Auftrags: Die ausgewählten PDF-Anhänge werden heruntergeladen und
 in das easyVerein-System als Rechnungsentwürfe hochgeladen (per "invoice"-API).
-Der Typ der Rechnung wird auf "Ausgabe" gestellt (is_receipt auf true setzen,
-sowie "kind" auf "Expense"). Das is_draft-Feld wird auf
+Der Typ der Rechnung wird auf "Ausgabe" gestellt (isReceipt auf true setzen,
+sowie "kind" auf "expense"). Das isDraft-Feld wird auf
 true gesetzt. Ansonsten werden keine Metadaten angegeben.
