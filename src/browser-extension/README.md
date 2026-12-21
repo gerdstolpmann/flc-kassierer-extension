@@ -64,8 +64,11 @@ führt bei Pull Requests und auf `main` Typprüfung, Build und `web-ext lint`
 aus. Die fertigen ZIP-Dateien für Chrome und Firefox (ohne Source-Maps) stehen
 auf der Seite des Workflow-Laufs unter „Artifacts“ zum Download bereit.
 
-Für ein Release die Version in `package.json` erhöhen, mergen und taggen;
-der Workflow legt dann ein GitHub-Release mit beiden ZIP-Dateien an:
+Für ein Release die Version in `package.json` erhöhen, mergen und taggen.
+Der Workflow lässt dann die Firefox-Version bei addons.mozilla.org signieren
+(Kanal „unlisted“: signiert, aber nicht im öffentlichen Katalog) und legt ein
+GitHub-Release mit Chrome-ZIP, Firefox-ZIP und signierter Firefox-XPI an.
+Die `.xpi`-Datei lässt sich in jedem Firefox per Drag & Drop installieren.
 
 ```bash
 git tag extension-v0.2.0
@@ -74,6 +77,19 @@ git tag extension-v0.2.0
 ```bash
 git push origin extension-v0.2.0
 ```
+
+Voraussetzungen für das Signieren:
+
+- GitHub-Environment `Mozilla-AddOn` mit den **Secrets** `MOZILLA_USER`
+  („JWT issuer“, Format `user:12345678:123`) und `MOZILLA_TOKEN`
+  („JWT secret“). Beides gibt es auf addons.mozilla.org unter
+  Developer Hub → „Manage API Keys“.
+- Empfohlen: im Environment unter „Deployment branches and tags“ nur Tags
+  `extension-v*` zulassen.
+- Jede Version kann nur einmal signiert werden; für ein neues Release muss die
+  Version in `package.json` erhöht werden.
+- Da der Code gebündelt ist, wird der Quellcode (`src/browser-extension`)
+  für die Prüfung durch Mozilla mit hochgeladen.
 
 ## Aufbau
 
