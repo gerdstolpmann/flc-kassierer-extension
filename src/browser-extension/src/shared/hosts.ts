@@ -17,8 +17,7 @@ export interface ApiHost {
 }
 
 export const API_HOSTS: readonly ApiHost[] = [
-  { name: 'pretix', pattern: 'https://pretix.eu/*' },
-  { name: 'pretix (FLC)', pattern: 'https://tickets.flc-cloud.de/*' },
+  { name: 'pretix', pattern: 'https://tickets.flc-cloud.de/*' },
   { name: 'Mollie', pattern: 'https://api.mollie.com/*' },
   { name: 'SumUp', pattern: 'https://api.sumup.com/*' },
   { name: 'easyVerein', pattern: 'https://easyverein.com/*' },
