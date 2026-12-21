@@ -145,6 +145,4 @@ Dienst.
 - **easyVerein:** Feldnamen beim Anlegen der Rechnung und der Name des
   Datei-Felds beim Hochladen sind noch gegen die API-Dokumentation zu prüfen
   (`TODO` in `src/api/easyverein.ts`).
-- **Firefox-ID:** `browser_specific_settings.gecko.id` in `manifest.ts`
-  vor dem Signieren festlegen.
 - Icons fehlen noch.
