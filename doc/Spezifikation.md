@@ -63,4 +63,6 @@ Ausführung des Auftrags: Die ausgewählten PDF-Anhänge werden heruntergeladen 
 in das easyVerein-System als Rechnungsentwürfe hochgeladen (per "invoice"-API).
 Der Typ der Rechnung wird auf "Ausgabe" gestellt (isReceipt auf true setzen,
 sowie "kind" auf "expense"). Das isDraft-Feld wird auf
-true gesetzt. Ansonsten werden keine Metadaten angegeben.
+true gesetzt. Weil die API sie verlangt, werden außerdem totalPrice auf 0,
+receiver auf den Leerstring und description auf Betreff und Absender der
+E-Mail gesetzt. Ansonsten werden keine Metadaten angegeben.

@@ -70,11 +70,17 @@ async function main(): Promise<void> {
         log.info(`Lade „${a.filename}“ herunter …`);
         const pdf = await mail.downloadAttachment(a);
         log.info(`Lade „${a.filename}“ nach easyVerein hoch …`);
-        const id = await easyVerein.uploadExpenseDraft(a.filename, pdf);
+        const id = await easyVerein.uploadExpenseDraft(invoiceDescription(a), a.filename, pdf);
         log.info(`„${a.filename}“ als Rechnungsentwurf ${id} angelegt.`);
       }
     },
   });
+}
+
+/** Beschreibung des Rechnungsentwurfs: Betreff und Absender der E-Mail. */
+function invoiceDescription(a: PdfAttachment): string {
+  const subject = a.subject.trim() || a.filename;
+  return a.from ? `${subject} (E-Mail von ${a.from})` : subject;
 }
 
 function formatDate(iso: string): string {

@@ -17,6 +17,11 @@ setzen.
 Zum Hochladen eines Belegbilds ist wie folgt vorzugehen:
  - Eine neue Rechnung wird als Entwurf erzeugt (isDraft auf true gesetzt),
    jedoch noch ohne Belegbild. Der HTTP-Response hat Status 201.
+   Auch für Entwürfe verlangt die API die Felder totalPrice (z.B. 0),
+   description oder invoiceItems, und receiver oder relatedAddress.
+   Sonst antwortet sie mit HTTP 400 ("Folgende Felder müssen angegeben
+   werden: total_price, invoice_items" bzw. "Mindestens eines der folgenden
+   Felder muss angegeben sein: related_address, receiver").
    Im Response-Body (JSON) findet sich die ID der Rechnung (Feld "id").
  - Ein PATCH-Request für die Rechnung wird gesendet (nach
    /api/v3.0/invoice/<id>). Der Body dieses Requests enthält das Belegbild.
