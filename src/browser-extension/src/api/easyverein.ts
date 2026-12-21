@@ -2,10 +2,10 @@
  * Client für die easyVerein-API (v3.0).
  * Doku: https://docs.easyverein.com/api/reference/ (siehe doc/API-Anmerkungen.md)
  *
- * Feldnamen und Werte abgeglichen mit der Python-Bibliothek python-easyverein
- * (https://github.com/waza-ari/python-easyverein, models/invoice.py und
- * modules/invoice.py): JSON-Felder in camelCase, Aufzählungswerte klein
- * geschrieben, Belegbild im Formularfeld "path".
+ * Die API v3.0 erwartet JSON-Felder in snake_case (is_draft, total_price, …)
+ * und klein geschriebene Aufzählungswerte; per curl gegen easyverein.com
+ * geprüft. Das Formularfeld "path" für das Belegbild stammt aus der
+ * Python-Bibliothek python-easyverein.
  */
 import { request } from '../shared/http';
 
@@ -13,6 +13,13 @@ const BASE_URL = 'https://easyverein.com/api/v3.0';
 
 /** Name des Formularfelds für das Belegbild beim PATCH auf eine Rechnung. */
 const INVOICE_FILE_FIELD = 'path';
+
+/** Angaben für einen neuen Rechnungsentwurf. */
+export interface ExpenseDraft {
+  /** Empfänger (Rechnungssteller); leer wird zu "unbekannt". */
+  receiver: string;
+  description: string;
+}
 
 export class EasyVereinClient {
   constructor(private readonly token: string) {}
@@ -25,24 +32,25 @@ export class EasyVereinClient {
    * Legt einen Rechnungsentwurf (Ausgabe) ohne Belegbild an und gibt die ID zurück.
    *
    * Die API verlangt auch für Entwürfe einen Gesamtbetrag, eine Beschreibung
-   * oder Rechnungspositionen sowie einen Empfänger oder eine verknüpfte
-   * Adresse. Betrag und Empfänger trägt der Kassierer später in easyVerein ein.
+   * oder Rechnungspositionen sowie einen nicht leeren Empfänger oder eine
+   * verknüpfte Adresse. Den Betrag trägt der Kassierer später in easyVerein ein.
    */
-  async createExpenseDraft(description: string): Promise<number> {
+  async createExpenseDraft(draft: ExpenseDraft): Promise<number> {
     const res = await request({
       url: `${BASE_URL}/invoice`,
       method: 'POST',
       headers: this.headers(),
-      // Unbekannte Felder ignoriert die API stillschweigend; daher camelCase beachten.
+      // Unbekannte Felder ignoriert die API stillschweigend; daher snake_case beachten.
       body: {
         kind: 'json',
         value: {
-          isDraft: true,
-          isReceipt: true,
+          is_draft: true,
+          is_receipt: true,
           kind: 'expense',
-          totalPrice: 0,
-          receiver: '',
-          description,
+          gross: true,
+          total_price: 0,
+          receiver: draft.receiver.trim() || 'unbekannt',
+          description: draft.description,
         },
       },
     });
@@ -79,8 +87,8 @@ export class EasyVereinClient {
   }
 
   /** Rechnungsentwurf anlegen und PDF anhängen. Gibt die Rechnungs-ID zurück. */
-  async uploadExpenseDraft(description: string, filename: string, pdf: Uint8Array): Promise<number> {
-    const id = await this.createExpenseDraft(description);
+  async uploadExpenseDraft(draft: ExpenseDraft, filename: string, pdf: Uint8Array): Promise<number> {
+    const id = await this.createExpenseDraft(draft);
     await this.uploadInvoiceFile(id, filename, pdf);
     return id;
   }
