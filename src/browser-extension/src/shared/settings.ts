@@ -7,6 +7,9 @@
  * Zugang zum Dienst mail-bridge (src/mail-bridge), der das IMAP-Postfach
  * per HTTP bereitstellt. Die IMAP-Zugangsdaten liegen beim Dienst.
  */
+/** Adresse des Mail-Dienstes des FLC (steht auch in src/shared/hosts.ts). */
+export const DEFAULT_MAIL_BRIDGE_URL = 'https://mailbridge.flc-cloud.de';
+
 export interface MailBridgeSettings {
   /** Basis-URL, z.B. "https://mail-bridge.example.org". */
   url: string;

@@ -1,6 +1,7 @@
 import { HOST_PERMISSIONS, API_HOSTS } from '../../shared/hosts';
 import {
   clearSetting,
+  DEFAULT_MAIL_BRIDGE_URL,
   loadSettings,
   saveSettings,
   mailBridgeOrigin,
@@ -74,7 +75,7 @@ function renderTokens(settings: Settings): HTMLElement {
  * Host-Berechtigung für dessen Adresse angefordert.
  */
 function renderMailBridge(bridge: MailBridgeSettings | undefined): HTMLElement {
-  const url = el('input', { type: 'text', id: 'bridge-url', value: bridge?.url ?? '', placeholder: 'https://mail-bridge.example.org' });
+  const url = el('input', { type: 'text', id: 'bridge-url', value: bridge?.url ?? DEFAULT_MAIL_BRIDGE_URL, placeholder: DEFAULT_MAIL_BRIDGE_URL });
   const token = el('input', {
     type: 'password',
     id: 'bridge-token',

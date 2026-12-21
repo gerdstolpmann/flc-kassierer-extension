@@ -18,16 +18,19 @@ export interface ApiHost {
 
 export const API_HOSTS: readonly ApiHost[] = [
   { name: 'pretix', pattern: 'https://pretix.eu/*' },
+  { name: 'pretix (FLC)', pattern: 'https://tickets.flc-cloud.de/*' },
   { name: 'Mollie', pattern: 'https://api.mollie.com/*' },
   { name: 'SumUp', pattern: 'https://api.sumup.com/*' },
   { name: 'easyVerein', pattern: 'https://easyverein.com/*' },
+  { name: 'Mail-Dienst (FLC)', pattern: 'https://mailbridge.flc-cloud.de/*' },
 ];
 
 export const HOST_PERMISSIONS: string[] = API_HOSTS.map((h) => h.pattern);
 
 /**
- * Hosts, deren Adresse erst in den Einstellungen festgelegt wird (Mail-Dienst).
- * Die Berechtigung für den konkreten Host wird beim Speichern angefordert.
+ * Falls in den Einstellungen ein anderer Mail-Dienst als
+ * DEFAULT_MAIL_BRIDGE_URL eingetragen wird, wird die Berechtigung für dessen
+ * Host beim Speichern angefordert.
  */
 export const OPTIONAL_HOST_PERMISSIONS: string[] = [
   'https://*/*',

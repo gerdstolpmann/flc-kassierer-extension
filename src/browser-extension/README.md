@@ -117,10 +117,12 @@ dort keine CORS-Einschränkungen.
   bis zu dreimal und beachtet dabei `Retry-After`.
 - Unter Firefox müssen Host-Berechtigungen ggf. vom Benutzer bestätigt werden;
   dafür gibt es auf der Einstellungsseite den Abschnitt „Zugriffsrechte“.
-- Ausnahme: Die Adresse des Mail-Dienstes wird erst in den Einstellungen
-  festgelegt. Das Manifest enthält dafür `optional_host_permissions`; beim
-  Speichern wird die Berechtigung für genau diesen Host angefordert, und der
-  Worker erlaubt zusätzlich diesen Origin.
+- Eingetragen sind u.a. die pretix-Instanz `tickets.flc-cloud.de` und der
+  Mail-Dienst `mailbridge.flc-cloud.de` (Voreinstellung in den Einstellungen).
+- Wird in den Einstellungen ein anderer Mail-Dienst eingetragen (z.B.
+  `http://localhost:8080` zum Entwickeln), wird beim Speichern die
+  Berechtigung für genau diesen Host angefordert (`optional_host_permissions`
+  im Manifest), und der Worker erlaubt zusätzlich diesen Origin.
 
 ### E-Mail-Postfach
 
@@ -143,8 +145,6 @@ Dienst.
 - **easyVerein:** Feldnamen beim Anlegen der Rechnung und der Name des
   Datei-Felds beim Hochladen sind noch gegen die API-Dokumentation zu prüfen
   (`TODO` in `src/api/easyverein.ts`).
-- **pretix:** Eingetragen ist `pretix.eu`. Bei einer selbst gehosteten
-  Instanz muss deren Host in `src/shared/hosts.ts` ergänzt werden.
 - **Firefox-ID:** `browser_specific_settings.gecko.id` in `manifest.ts`
   vor dem Signieren festlegen.
 - Icons fehlen noch.
