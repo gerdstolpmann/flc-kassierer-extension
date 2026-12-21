@@ -18,17 +18,22 @@ import (
 	"github.com/emersion/go-message/charset"
 )
 
-// IMAPConfig enthält die Zugangsdaten zum Postfach.
+// IMAPConfig beschreibt den IMAP-Server, an dem sich alle Benutzer anmelden.
 type IMAPConfig struct {
 	Addr     string // host:port
 	Security string // "tls" (IMAPS, Port 993) oder "starttls" (Port 143)
-	User     string
-	Password string
 	Mailbox  string // z.B. "INBOX"
 	// MaxMessages begrenzt die Anzahl der (neuesten) Nachrichten, die durchsucht werden.
 	MaxMessages uint32
 
 	tlsConfig *tls.Config // nur für Tests (selbst signiertes Zertifikat)
+}
+
+// Credentials sind die persönlichen Zugangsdaten eines Benutzers; sie kommen
+// mit jeder HTTP-Anfrage und werden nicht gespeichert.
+type Credentials struct {
+	User     string
+	Password string
 }
 
 // Attachment beschreibt einen PDF-Anhang einer Nachricht.
@@ -40,13 +45,18 @@ type Attachment struct {
 	Filename string    `json:"filename"`
 }
 
-// ErrNotFound wird geliefert, wenn ein Anhang nicht (mehr) existiert.
-var ErrNotFound = errors.New("Anhang nicht gefunden")
+var (
+	// ErrNotFound wird geliefert, wenn ein Anhang nicht (mehr) existiert.
+	ErrNotFound = errors.New("Anhang nicht gefunden")
+	// ErrAuth wird geliefert, wenn der IMAP-Server die Anmeldung ablehnt.
+	ErrAuth = errors.New("IMAP-Anmeldung fehlgeschlagen: Benutzername oder Passwort falsch")
+)
 
 var wordDecoder = &mime.WordDecoder{CharsetReader: charset.Reader}
 
 // Mailbox greift per IMAP auf das Postfach zu. Für jede Anfrage wird eine
-// eigene Verbindung aufgebaut; das hält den Dienst zustandslos.
+// eigene Verbindung mit den Zugangsdaten des Benutzers aufgebaut; das hält
+// den Dienst zustandslos.
 type Mailbox struct {
 	cfg IMAPConfig
 }
@@ -54,7 +64,7 @@ type Mailbox struct {
 // connect baut die Verbindung auf und öffnet den Ordner schreibgeschützt.
 // Die zurückgegebene Funktion beendet die Verbindung; sie wird außerdem
 // geschlossen, sobald ctx abgebrochen wird.
-func (m *Mailbox) connect(ctx context.Context) (*imapclient.Client, *imap.SelectData, func(), error) {
+func (m *Mailbox) connect(ctx context.Context, creds Credentials) (*imapclient.Client, *imap.SelectData, func(), error) {
 	opts := &imapclient.Options{WordDecoder: wordDecoder, TLSConfig: m.cfg.tlsConfig}
 	var (
 		c   *imapclient.Client
@@ -77,8 +87,12 @@ func (m *Mailbox) connect(ctx context.Context) (*imapclient.Client, *imap.Select
 		_ = c.Close()
 	}
 
-	if err := c.Login(m.cfg.User, m.cfg.Password).Wait(); err != nil {
+	if err := c.Login(creds.User, creds.Password).Wait(); err != nil {
 		closeFn()
+		var imapErr *imap.Error
+		if errors.As(err, &imapErr) && imapErr.Type == imap.StatusResponseTypeNo {
+			return nil, nil, nil, ErrAuth
+		}
 		return nil, nil, nil, fmt.Errorf("IMAP-Anmeldung fehlgeschlagen: %w", err)
 	}
 	sel, err := c.Select(m.cfg.Mailbox, &imap.SelectOptions{ReadOnly: true}).Wait()
@@ -90,8 +104,8 @@ func (m *Mailbox) connect(ctx context.Context) (*imapclient.Client, *imap.Select
 }
 
 // ListPDFAttachments liefert alle PDF-Anhänge der neuesten Nachrichten.
-func (m *Mailbox) ListPDFAttachments(ctx context.Context) ([]Attachment, error) {
-	c, sel, closeFn, err := m.connect(ctx)
+func (m *Mailbox) ListPDFAttachments(ctx context.Context, creds Credentials) ([]Attachment, error) {
+	c, sel, closeFn, err := m.connect(ctx, creds)
 	if err != nil {
 		return nil, err
 	}
@@ -156,12 +170,12 @@ func (m *Mailbox) ListPDFAttachments(ctx context.Context) ([]Attachment, error) 
 }
 
 // Download liefert den dekodierten Inhalt eines PDF-Anhangs.
-func (m *Mailbox) Download(ctx context.Context, id string) (filename string, data []byte, err error) {
+func (m *Mailbox) Download(ctx context.Context, creds Credentials, id string) (filename string, data []byte, err error) {
 	uidValidity, uid, path, err := parseID(id)
 	if err != nil {
 		return "", nil, ErrNotFound
 	}
-	c, sel, closeFn, err := m.connect(ctx)
+	c, sel, closeFn, err := m.connect(ctx, creds)
 	if err != nil {
 		return "", nil, err
 	}

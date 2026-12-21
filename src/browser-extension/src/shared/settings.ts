@@ -5,7 +5,8 @@
 
 /**
  * Zugang zum Dienst mail-bridge (src/mail-bridge), der das IMAP-Postfach
- * per HTTP bereitstellt. Die IMAP-Zugangsdaten liegen beim Dienst.
+ * per HTTP bereitstellt. Der IMAP-Server ist beim Dienst konfiguriert;
+ * jeder Benutzer meldet sich mit seinen eigenen IMAP-Zugangsdaten an.
  */
 /** Adresse des Mail-Dienstes des FLC (steht auch in src/shared/hosts.ts). */
 export const DEFAULT_MAIL_BRIDGE_URL = 'https://mailbridge.flc-cloud.de';
@@ -13,7 +14,9 @@ export const DEFAULT_MAIL_BRIDGE_URL = 'https://mailbridge.flc-cloud.de';
 export interface MailBridgeSettings {
   /** Basis-URL, z.B. "https://mail-bridge.example.org". */
   url: string;
-  token: string;
+  /** IMAP-Benutzername, meist die E-Mail-Adresse. */
+  user: string;
+  password: string;
 }
 
 export interface Settings {
@@ -57,7 +60,7 @@ export async function clearSetting(key: keyof Settings): Promise<void> {
 export function isMailBridgeConfigured(
   bridge: MailBridgeSettings | undefined,
 ): bridge is MailBridgeSettings {
-  return !!bridge && !!bridge.url && !!bridge.token;
+  return !!bridge && !!bridge.url && !!bridge.user && !!bridge.password;
 }
 
 /**

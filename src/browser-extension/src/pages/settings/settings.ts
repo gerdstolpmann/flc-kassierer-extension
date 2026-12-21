@@ -71,16 +71,18 @@ function renderTokens(settings: Settings): HTMLElement {
 }
 
 /**
- * Zugang zum Mail-Dienst (mail-bridge). Beim Speichern wird die
- * Host-Berechtigung für dessen Adresse angefordert.
+ * Zugang zum Postfach über den Mail-Dienst (mail-bridge): Adresse des Dienstes
+ * und die persönlichen IMAP-Zugangsdaten. Für eine andere Adresse als die
+ * voreingestellte wird beim Speichern die Host-Berechtigung angefordert.
  */
 function renderMailBridge(bridge: MailBridgeSettings | undefined): HTMLElement {
   const url = el('input', { type: 'text', id: 'bridge-url', value: bridge?.url ?? DEFAULT_MAIL_BRIDGE_URL, placeholder: DEFAULT_MAIL_BRIDGE_URL });
-  const token = el('input', {
+  const user = el('input', { type: 'text', id: 'bridge-user', value: bridge?.user ?? '', placeholder: 'name@flc-frankfurt.de', autocomplete: 'off' });
+  const password = el('input', {
     type: 'password',
-    id: 'bridge-token',
+    id: 'bridge-password',
     autocomplete: 'off',
-    placeholder: bridge?.token ? '•••••••• (zum Überschreiben neu eingeben)' : 'Token eingeben',
+    placeholder: bridge?.password ? '•••••••• (zum Überschreiben neu eingeben)' : 'Passwort eingeben',
   });
   const error = el('p', { class: 'notice error', hidden: true });
 
@@ -93,13 +95,14 @@ function renderMailBridge(bridge: MailBridgeSettings | undefined): HTMLElement {
     el(
       'fieldset',
       {},
-      el('legend', {}, 'E-Mail-Postfach (über den Mail-Dienst)'),
-      el('p', { class: 'muted' }, 'Die IMAP-Zugangsdaten werden beim Mail-Dienst hinterlegt, nicht in der Erweiterung.'),
-      row('Adresse', url),
-      row('Token', token, statusLabel(!!bridge?.token)),
+      el('legend', {}, 'E-Mail-Postfach'),
+      el('p', { class: 'muted' }, 'Persönliche Zugangsdaten zum E-Mail-Postfach. Der Zugriff erfolgt über den Mail-Dienst; der E-Mail-Server ist dort eingerichtet.'),
+      row('Benutzername', user),
+      row('Passwort', password, statusLabel(!!bridge?.password)),
+      row('Mail-Dienst', url),
       error,
     ),
-    el('button', { type: 'submit', class: 'primary' }, 'Mail-Dienst speichern'),
+    el('button', { type: 'submit', class: 'primary' }, 'Postfach speichern'),
   );
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
@@ -111,7 +114,11 @@ function renderMailBridge(bridge: MailBridgeSettings | undefined): HTMLElement {
       const granted = await chrome.permissions.request({ origins: [`${origin}/*`] });
       if (!granted) throw new Error(`Der Zugriff auf ${origin} wurde nicht erlaubt.`);
       await saveSettings({
-        mailBridge: { url: value, token: token.value.trim() || bridge?.token || '' },
+        mailBridge: {
+          url: value,
+          user: user.value.trim(),
+          password: password.value || bridge?.password || '',
+        },
       });
       await render();
     } catch (err) {

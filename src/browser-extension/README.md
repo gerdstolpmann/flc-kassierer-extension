@@ -144,9 +144,10 @@ dort keine CORS-Einschränkungen.
 
 Browser-Erweiterungen können kein IMAP sprechen. Das Postfach wird daher über
 den Dienst [`mail-bridge`](../mail-bridge/README.md) gelesen, der als
-Docker-Container betrieben wird. In den Einstellungen der Erweiterung werden
-nur dessen Adresse und Token eingetragen; die IMAP-Zugangsdaten liegen beim
-Dienst.
+Docker-Container betrieben wird. Der E-Mail-Server ist beim Dienst
+eingerichtet. In den Einstellungen der Erweiterung gibt jeder Benutzer seine
+eigenen IMAP-Zugangsdaten ein; sie werden mit jeder Anfrage per HTTP Basic
+Auth (über HTTPS) an den Dienst geschickt.
 
 ### Neue Unterseite hinzufügen
 

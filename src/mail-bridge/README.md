@@ -6,12 +6,17 @@ TCP-Verbindungen öffnen und daher nicht direkt per IMAP auf ein Postfach
 zugreifen; Netcup bietet weder JMAP noch eine HTTP-API für Postfächer an.
 
 Der Dienst greift nur lesend auf das Postfach zu (Ordner wird mit `EXAMINE`
-geöffnet, Anhänge mit `BODY.PEEK` gelesen). Die IMAP-Zugangsdaten liegen nur
-beim Dienst, die Erweiterung kennt nur Adresse und Token des Dienstes.
+geöffnet, Anhänge mit `BODY.PEEK` gelesen).
+
+Der IMAP-Server wird beim Dienst konfiguriert; alle Benutzer melden sich an
+demselben Server an. Benutzername und Passwort gibt jeder Benutzer in der
+Erweiterung ein. Sie werden mit jeder Anfrage übertragen, für die
+IMAP-Anmeldung verwendet und vom Dienst weder gespeichert noch protokolliert.
 
 ## API
 
-Alle `/v1`-Aufrufe erfordern den Header `Authorization: Bearer <BRIDGE_TOKEN>`.
+Alle `/v1`-Aufrufe erfordern die IMAP-Zugangsdaten des Benutzers per HTTP
+Basic Auth (`Authorization: Basic base64(benutzer:passwort)`).
 
 | Aufruf | Ergebnis |
 |---|---|
@@ -19,7 +24,11 @@ Alle `/v1`-Aufrufe erfordern den Header `Authorization: Bearer <BRIDGE_TOKEN>`.
 | `GET /v1/attachments` | `{"attachments":[{"id","from","subject","date","filename"}]}` – PDF-Anhänge der neuesten `MAX_MESSAGES` Nachrichten, neueste zuerst |
 | `GET /v1/attachments/{id}` | Inhalt des Anhangs als `application/pdf` |
 
-Fehler werden als `{"error": "…"}` mit Status `401`, `404` oder `502` (IMAP-Fehler) geliefert.
+Fehler werden als `{"error": "…"}` geliefert: `401` (Zugangsdaten fehlen
+oder IMAP-Anmeldung abgelehnt), `404` (Anhang nicht gefunden) oder `502`
+(sonstiger IMAP-Fehler). Nach einer abgelehnten Anmeldung antwortet der
+Dienst mit einer Sekunde Verzögerung, um das Durchprobieren von Passwörtern
+zu bremsen.
 Als PDF gilt ein Teil mit Typ `application/pdf` oder einem Dateinamen auf `.pdf`.
 
 ## Konfiguration
@@ -28,25 +37,17 @@ Als PDF gilt ein Teil mit Typ `application/pdf` oder einem Dateinamen auf `.pdf`
 
 | Variable | Bedeutung | Standard |
 |---|---|---|
-| `BRIDGE_TOKEN` | Geheimnis, das auch in der Erweiterung eingetragen wird (mind. 32 Zeichen) | – |
 | `IMAP_ADDR` | IMAP-Server als `host:port`, z.B. `mx2f6c.netcup.net:993` | – |
 | `IMAP_SECURITY` | `tls` (IMAPS) oder `starttls` | `tls` |
-| `IMAP_USER`, `IMAP_PASSWORD` | Zugangsdaten des Postfachs | – |
 | `IMAP_MAILBOX` | Ordner | `INBOX` |
 | `MAX_MESSAGES` | Nur die neuesten N Nachrichten durchsuchen | `500` |
 | `LISTEN_ADDR` | Adresse des HTTP-Servers | `:8080` |
-
-Token erzeugen:
-
-```bash
-openssl rand -hex 32
-```
 
 ## Betrieb
 
 Der Dienst spricht selbst nur HTTP. Er muss **hinter HTTPS** betrieben werden
 (TLS-Terminierung durch den Hosting-Anbieter oder einen Reverse-Proxy), da
-das Token sonst im Klartext übertragen wird. Die Erweiterung akzeptiert für
+die Zugangsdaten sonst im Klartext übertragen werden. Die Erweiterung akzeptiert für
 den Mail-Dienst nur `https://`-Adressen (außer `localhost`).
 
 Docker-Image bauen und starten:
@@ -103,8 +104,9 @@ Voraussetzung: Go ≥ 1.24.
 go test ./...
 ```
 
-Die Tests starten einen IMAP-Server im Speicher (`imapmemserver`) und prüfen
-Auflisten, Herunterladen und Dekodieren der Anhänge.
+Die Tests starten einen IMAP-Server im Speicher (`imapmemserver`) mit zwei
+Benutzern und prüfen Auflisten, Herunterladen und Dekodieren der Anhänge,
+die Trennung der Postfächer und abgelehnte Anmeldungen.
 
 Lokal starten (mit ausgefüllter `.env`):
 
@@ -112,4 +114,9 @@ Lokal starten (mit ausgefüllter `.env`):
 set -a && source .env && set +a && go run .
 ```
 
-In der Erweiterung dann als Adresse `http://localhost:8080` eintragen.
+In der Erweiterung dann als Adresse `http://localhost:8080` und die eigenen
+IMAP-Zugangsdaten eintragen. Zum Ausprobieren ohne Erweiterung:
+
+```bash
+curl -u 'benutzer@example.org' http://localhost:8080/v1/attachments
+```

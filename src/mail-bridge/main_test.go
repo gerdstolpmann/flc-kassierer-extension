@@ -8,57 +8,80 @@ import (
 	"testing"
 )
 
+// fakeSource kennt einen Benutzer mit einem Anhang.
 type fakeSource struct{}
 
-func (fakeSource) ListPDFAttachments(context.Context) ([]Attachment, error) {
+var testCreds = Credentials{User: "kasse@verein.example", Password: "geheim:mit:doppelpunkt"}
+
+func (fakeSource) check(creds Credentials) error {
+	if creds != testCreds {
+		return ErrAuth
+	}
+	return nil
+}
+
+func (f fakeSource) ListPDFAttachments(_ context.Context, creds Credentials) ([]Attachment, error) {
+	if err := f.check(creds); err != nil {
+		return nil, err
+	}
 	return []Attachment{{ID: "1.2.3", Filename: "a.pdf"}}, nil
 }
 
-func (fakeSource) Download(_ context.Context, id string) (string, []byte, error) {
+func (f fakeSource) Download(_ context.Context, creds Credentials, id string) (string, []byte, error) {
+	if err := f.check(creds); err != nil {
+		return "", nil, err
+	}
 	if id != "1.2.3" {
 		return "", nil, ErrNotFound
 	}
 	return "Rechnung März.pdf", []byte("%PDF"), nil
 }
 
-const testToken = "0123456789abcdef0123456789abcdef"
-
-func do(t *testing.T, path, token string) *httptest.ResponseRecorder {
+func do(t *testing.T, path string, creds *Credentials) *httptest.ResponseRecorder {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, path, nil)
-	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
+	if creds != nil {
+		req.SetBasicAuth(creds.User, creds.Password)
 	}
 	rec := httptest.NewRecorder()
-	newHandler(testToken, fakeSource{}).ServeHTTP(rec, req)
+	newHandler(fakeSource{}).ServeHTTP(rec, req)
 	return rec
 }
 
 func TestHandler(t *testing.T) {
-	if rec := do(t, "/healthz", ""); rec.Code != http.StatusOK {
+	authFailureDelay = 0
+
+	if rec := do(t, "/healthz", nil); rec.Code != http.StatusOK {
 		t.Errorf("healthz: %d", rec.Code)
 	}
-	if rec := do(t, "/v1/attachments", ""); rec.Code != http.StatusUnauthorized {
-		t.Errorf("ohne Token: %d", rec.Code)
+	if rec := do(t, "/v1/attachments", nil); rec.Code != http.StatusUnauthorized {
+		t.Errorf("ohne Zugangsdaten: %d", rec.Code)
 	}
-	if rec := do(t, "/v1/attachments", "falsch"); rec.Code != http.StatusUnauthorized {
-		t.Errorf("falsches Token: %d", rec.Code)
+	rec := do(t, "/v1/attachments", &Credentials{User: testCreds.User, Password: "falsch"})
+	if rec.Code != http.StatusUnauthorized {
+		t.Errorf("falsches Passwort: %d", rec.Code)
+	}
+	if h := rec.Header().Get("WWW-Authenticate"); h == "" || h[:5] == "Basic" {
+		t.Errorf("WWW-Authenticate darf nicht Basic sein: %q", h)
 	}
 
-	rec := do(t, "/v1/attachments", testToken)
+	rec = do(t, "/v1/attachments", &testCreds)
 	var body struct{ Attachments []Attachment }
 	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &body) != nil || len(body.Attachments) != 1 {
 		t.Errorf("Liste: %d %s", rec.Code, rec.Body)
 	}
+	if rec.Header().Get("Cache-Control") != "no-store" {
+		t.Errorf("Cache-Control fehlt")
+	}
 
-	rec = do(t, "/v1/attachments/1.2.3", testToken)
+	rec = do(t, "/v1/attachments/1.2.3", &testCreds)
 	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/pdf" || rec.Body.String() != "%PDF" {
 		t.Errorf("Download: %d %v", rec.Code, rec.Header())
 	}
 	if cd := rec.Header().Get("Content-Disposition"); cd != "attachment; filename*=utf-8''Rechnung%20M%C3%A4rz.pdf" {
 		t.Errorf("Content-Disposition: %q", cd)
 	}
-	if rec := do(t, "/v1/attachments/9.9.9", testToken); rec.Code != http.StatusNotFound {
+	if rec := do(t, "/v1/attachments/9.9.9", &testCreds); rec.Code != http.StatusNotFound {
 		t.Errorf("unbekannte ID: %d", rec.Code)
 	}
 }
