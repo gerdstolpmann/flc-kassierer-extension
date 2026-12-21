@@ -24,6 +24,8 @@ export function buildManifest(target: Target): Record<string, unknown> {
 
   if (target === 'chrome') {
     manifest.background = { service_worker: 'background.js', type: 'module' };
+    // Uint8Array.fromBase64/toBase64 gibt es ab Chrome 140 (Firefox ab 133).
+    manifest.minimum_chrome_version = '140';
   } else {
     manifest.background = { scripts: ['background.js'], type: 'module' };
     manifest.browser_specific_settings = {

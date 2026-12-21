@@ -7,7 +7,6 @@
  *   GET /v1/attachments        → { attachments: PdfAttachment[] }
  *   GET /v1/attachments/{id}   → PDF-Datei
  */
-import { base64ToBytes } from '../shared/base64';
 import { request } from '../shared/http';
 import type { MailBridgeSettings } from '../shared/settings';
 
@@ -61,7 +60,7 @@ class MailBridgeSource implements MailSource {
     if (typeof res.body !== 'string') {
       throw new Error(`Anhang „${attachment.filename}“: unerwartete Antwort des Mail-Dienstes.`);
     }
-    return base64ToBytes(res.body);
+    return Uint8Array.fromBase64(res.body);
   }
 }
 

@@ -9,7 +9,6 @@
  *    in `host_permissions` eingetragen sind, gelten hier keine
  *    CORS-Einschränkungen.
  */
-import { base64ToBytes, bytesToBase64 } from '../shared/base64';
 import { isAllowedUrl } from '../shared/hosts';
 import { loadSettings, mailBridgeOrigin } from '../shared/settings';
 import type {
@@ -125,14 +124,14 @@ function applyBody(init: RequestInit, body: RequestBody): void {
       if (body.contentType) headers.set('Content-Type', body.contentType);
       break;
     case 'bytes':
-      init.body = base64ToBytes(body.base64);
+      init.body = Uint8Array.fromBase64(body.base64);
       if (body.contentType) headers.set('Content-Type', body.contentType);
       break;
     case 'multipart': {
       const form = new FormData();
       for (const part of body.parts) {
         if ('base64' in part) {
-          const blob = new Blob([base64ToBytes(part.base64)], { type: part.contentType });
+          const blob = new Blob([Uint8Array.fromBase64(part.base64)], { type: part.contentType });
           form.append(part.name, blob, part.filename);
         } else {
           form.append(part.name, part.value);
@@ -150,7 +149,7 @@ async function readBody(response: Response, type: HttpRequest['responseType']): 
   if (response.status === 204) return null;
   switch (type) {
     case 'bytes':
-      return bytesToBase64(new Uint8Array(await response.arrayBuffer()));
+      return new Uint8Array(await response.arrayBuffer()).toBase64();
     case 'text':
       return response.text();
     case 'json':

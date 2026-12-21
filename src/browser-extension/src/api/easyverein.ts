@@ -2,7 +2,6 @@
  * Client für die easyVerein-API (v3.0).
  * Doku: https://docs.easyverein.com/api/reference/ (siehe doc/API-Anmerkungen.md)
  */
-import { bytesToBase64 } from '../shared/base64';
 import { request } from '../shared/http';
 
 const BASE_URL = 'https://easyverein.com/api/v3.0';
@@ -55,7 +54,7 @@ export class EasyVereinClient {
             name: INVOICE_FILE_FIELD,
             filename,
             contentType: 'application/pdf',
-            base64: bytesToBase64(pdf),
+            base64: pdf.toBase64(),
           },
         ],
       },

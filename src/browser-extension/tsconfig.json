@@ -3,7 +3,7 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "lib": ["ES2022", "DOM", "DOM.Iterable", "WebWorker"],
+    "lib": ["ES2026", "DOM", "DOM.Iterable", "WebWorker"],
     "types": ["chrome", "vite/client"],
     "strict": true,
     "noUnusedLocals": true,
