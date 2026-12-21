@@ -62,6 +62,39 @@ docker run --rm -p 8080:8080 --env-file .env mail-bridge
 Das Image basiert auf `distroless/static` und läuft ohne Shell als
 nicht-privilegierter Benutzer.
 
+### Fertiges Image aus GitHub Actions
+
+Der Workflow [`.github/workflows/mail-bridge.yml`](../../.github/workflows/mail-bridge.yml)
+testet den Dienst und baut das Image für `linux/amd64` und `linux/arm64`:
+
+| Anlass | Ergebnis |
+|---|---|
+| Pull Request | Tests + Image bauen, **nicht** veröffentlichen |
+| Push auf `main` | Image veröffentlichen als `latest`, `main` und `sha-<commit>` |
+| Git-Tag `mail-bridge-v1.2.3` | Image veröffentlichen als `1.2.3` und `1.2` |
+
+Veröffentlicht wird in der GitHub Container Registry:
+
+```bash
+docker pull ghcr.io/gerdstolpmann/flc-kassierer-extension/mail-bridge:latest
+```
+
+Neue Pakete in ghcr.io sind zunächst privat. Damit der Hosting-Anbieter das
+Image ohne Anmeldung laden kann, auf GitHub unter „Packages“ →
+`mail-bridge` → „Package settings“ die Sichtbarkeit auf „Public“ stellen.
+Alternativ beim Anbieter mit einem Personal Access Token (Recht
+`read:packages`) an `ghcr.io` anmelden.
+
+Eine neue Version veröffentlichen:
+
+```bash
+git tag mail-bridge-v1.0.0
+```
+
+```bash
+git push origin mail-bridge-v1.0.0
+```
+
 ## Entwicklung
 
 Voraussetzung: Go ≥ 1.24.
