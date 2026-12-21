@@ -1,0 +1,38 @@
+/**
+ * Gemeinsamer Seitenrahmen: Kopfzeile mit Navigation zwischen den Unterseiten.
+ * Jede Seite enthält `<header id="app-header"></header>` und ruft `renderLayout()` auf.
+ */
+import './common.css';
+import { el } from './dom';
+
+export interface PageLink {
+  id: string;
+  title: string;
+  /** Pfad relativ zur Erweiterungswurzel. */
+  path: string;
+}
+
+/** Alle Unterseiten. Neue Seiten hier und in vite.config.ts eintragen. */
+export const PAGES: readonly PageLink[] = [
+  { id: 'index', title: 'Start', path: 'pages/index.html' },
+  { id: 'email-invoices', title: 'E-Mail-Rechnungen hochladen', path: 'pages/email-invoices/index.html' },
+  { id: 'settings', title: 'Einstellungen', path: 'pages/settings/index.html' },
+];
+
+export function renderLayout(activePageId: string): void {
+  const header = document.getElementById('app-header');
+  if (!header) return;
+  const nav = el('nav');
+  for (const page of PAGES) {
+    nav.append(
+      el(
+        'a',
+        { href: chrome.runtime.getURL(page.path), class: page.id === activePageId ? 'active' : '' },
+        page.title,
+      ),
+    );
+  }
+  header.replaceChildren(el('span', { class: 'brand' }, 'FLC-Kassierer'), nav);
+  const current = PAGES.find((p) => p.id === activePageId);
+  if (current) document.title = `${current.title} – FLC-Kassierer`;
+}

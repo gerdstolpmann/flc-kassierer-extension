@@ -1,2 +1,119 @@
 # Die Browser-Erweiterung
 
+Manifest-V3-Erweiterung für Google Chrome und Mozilla Firefox, gebaut mit
+[Vite](https://vite.dev) und TypeScript (ohne UI-Framework).
+Die Spezifikation steht in [`doc/Spezifikation.md`](../../doc/Spezifikation.md).
+
+## Entwicklung
+
+Voraussetzung: Node.js ≥ 22.
+
+```bash
+npm install
+```
+
+Einmalig bauen (Ergebnis in `dist/chrome` bzw. `dist/firefox`):
+
+```bash
+npm run build
+```
+
+Während der Entwicklung automatisch neu bauen:
+
+```bash
+npm run dev:chrome
+```
+
+```bash
+npm run dev:firefox
+```
+
+Typprüfung:
+
+```bash
+npm run typecheck
+```
+
+### In den Browser laden
+
+**Chrome:** `chrome://extensions` öffnen → „Entwicklermodus“ einschalten →
+„Entpackte Erweiterung laden“ → `dist/chrome` auswählen. Nach einem neuen Build
+auf der Erweiterungskarte auf „Neu laden“ klicken.
+
+**Firefox:** `about:debugging#/runtime/this-firefox` öffnen →
+„Temporäres Add-on laden …“ → `dist/firefox/manifest.json` auswählen.
+Alternativ mit [web-ext](https://github.com/mozilla/web-ext), das bei
+Änderungen automatisch neu lädt:
+
+```bash
+npx web-ext run --source-dir dist/firefox
+```
+
+Ein Klick auf das Erweiterungssymbol öffnet die Startseite in einem neuen Tab.
+
+## Aufbau
+
+```
+manifest.ts               erzeugt manifest.json je Ziel (chrome/firefox)
+vite.config.ts            Build: Seiten + Background-Worker
+src/
+  background/worker.ts    Background-Worker: führt alle Web-Requests aus
+  shared/
+    hosts.ts              Liste der erlaubten Web-Dienste (→ host_permissions)
+    http.ts               request(): Web-Request über den Worker
+    messages.ts           Nachrichtenformat Seite ↔ Worker
+    settings.ts           Einstellungen in chrome.storage.local
+  api/
+    easyverein.ts         easyVerein-Client (Rechnungsentwürfe)
+    mail.ts               Schnittstelle zum Postfach (noch nicht implementiert)
+  ui/
+    common.css            gemeinsames Design aller Unterseiten
+    layout.ts             Kopfzeile/Navigation, Liste der Unterseiten
+    task.ts               einheitlicher Ablauf „Auftrag → LOS → Protokoll“
+    dom.ts                kleine DOM-Helfer
+  pages/
+    index.html            Startseite
+    settings/             Unterseite „Einstellungen“
+    email-invoices/       Unterseite „E-Mail-Rechnungen hochladen“
+```
+
+### Web-Requests und CORS
+
+Erweiterungsseiten rufen Web-Dienste **nie direkt** auf, sondern immer über
+`request()` aus `src/shared/http.ts`. Die Anfrage wird per
+`runtime.sendMessage` an den Background-Worker geschickt, der sie mit `fetch`
+ausführt. Weil alle Hosts in `host_permissions` des Manifests stehen, gelten
+dort keine CORS-Einschränkungen.
+
+- Neue Dienste werden **nur** in `src/shared/hosts.ts` eingetragen; daraus
+  werden `host_permissions` erzeugt, und der Worker lehnt alle anderen Hosts ab.
+- Binärdaten (PDFs) werden Base64-kodiert zwischen Seite und Worker übertragen
+  (`responseType: 'bytes'`, Body-Art `bytes` bzw. `multipart`).
+- Bei HTTP 429 (Rate-Limit, z.B. easyVerein) wiederholt der Worker die Anfrage
+  bis zu dreimal und beachtet dabei `Retry-After`.
+- Unter Firefox müssen Host-Berechtigungen ggf. vom Benutzer bestätigt werden;
+  dafür gibt es auf der Einstellungsseite den Abschnitt „Zugriffsrechte“.
+
+### Neue Unterseite hinzufügen
+
+1. `src/pages/<name>/index.html` und `src/pages/<name>/<name>.ts` anlegen
+   (Vorlage: `email-invoices`).
+2. Die HTML-Datei in `vite.config.ts` unter `rolldownOptions.input` eintragen.
+3. Die Seite in `PAGES` in `src/ui/layout.ts` eintragen.
+4. Für den Ablauf „LOS → Protokoll“ `createTask()` aus `src/ui/task.ts` verwenden.
+
+## Offene Punkte
+
+- **IMAP:** Browser-Erweiterungen können keine TCP-Verbindungen öffnen und
+  daher nicht direkt per IMAP auf ein Postfach zugreifen. `src/api/mail.ts`
+  enthält nur die Schnittstelle; für die Umsetzung wird ein HTTP-Zugang zum
+  Postfach benötigt (z.B. ein kleiner IMAP→HTTP-Proxy, JMAP oder die API des
+  Mail-Anbieters). Dessen Host muss dann in `src/shared/hosts.ts` stehen.
+- **easyVerein:** Feldnamen beim Anlegen der Rechnung und der Name des
+  Datei-Felds beim Hochladen sind noch gegen die API-Dokumentation zu prüfen
+  (`TODO` in `src/api/easyverein.ts`).
+- **pretix:** Eingetragen ist `pretix.eu`. Bei einer selbst gehosteten
+  Instanz muss deren Host in `src/shared/hosts.ts` ergänzt werden.
+- **Firefox-ID:** `browser_specific_settings.gecko.id` in `manifest.ts`
+  vor dem Signieren festlegen.
+- Icons fehlen noch.

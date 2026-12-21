@@ -1,0 +1,38 @@
+/**
+ * Erzeugt manifest.json für das jeweilige Ziel (Chrome bzw. Firefox).
+ * Beide verwenden Manifest V3; Unterschiede gibt es v.a. beim Background-Teil:
+ *  - Chrome: Service-Worker (`background.service_worker`)
+ *  - Firefox: Event-Page (`background.scripts`) + `browser_specific_settings`
+ */
+import pkg from './package.json' with { type: 'json' };
+import { HOST_PERMISSIONS } from './src/shared/hosts.ts';
+
+export type Target = 'chrome' | 'firefox';
+
+export function buildManifest(target: Target): Record<string, unknown> {
+  const manifest: Record<string, unknown> = {
+    manifest_version: 3,
+    name: 'FLC-Kassierer',
+    version: pkg.version,
+    description: pkg.description,
+    action: { default_title: 'FLC-Kassierer öffnen' },
+    options_ui: { page: 'pages/settings/index.html', open_in_tab: true },
+    permissions: ['storage'],
+    host_permissions: HOST_PERMISSIONS,
+  };
+
+  if (target === 'chrome') {
+    manifest.background = { service_worker: 'background.js', type: 'module' };
+  } else {
+    manifest.background = { scripts: ['background.js'], type: 'module' };
+    manifest.browser_specific_settings = {
+      gecko: {
+        // TODO: eigene ID festlegen, bevor die Erweiterung signiert wird.
+        id: 'flc-kassierer@example.org',
+        strict_min_version: '140.0',
+        data_collection_permissions: { required: ['none'] },
+      },
+    };
+  }
+  return manifest;
+}

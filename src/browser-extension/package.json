@@ -1,0 +1,21 @@
+{
+  "name": "flc-kassierer-extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Browser-Erweiterung mit Werkzeugen für den FLC-Kassierer",
+  "scripts": {
+    "dev:chrome": "vite build --watch --mode chrome",
+    "dev:firefox": "vite build --watch --mode firefox",
+    "build": "npm run build:chrome && npm run build:firefox",
+    "build:chrome": "vite build --mode chrome",
+    "build:firefox": "vite build --mode firefox",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}
