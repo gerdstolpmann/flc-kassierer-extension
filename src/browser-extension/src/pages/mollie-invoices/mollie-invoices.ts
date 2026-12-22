@@ -116,18 +116,25 @@ async function main(): Promise<void> {
           log.info(`${label}: lade PDF von Mollie …`);
           const pdf = await mollie.downloadPdf(inv);
           log.info(`${label}: lege Rechnung in easyVerein an …`);
-          const id = await easyVerein.createInvoice({
-            date: inv.issuedAt,
-            description: 'Transaktionsgebühren',
-            gross: true,
-            inv_number: inv.invoiceNumber,
-            is_draft: true,
-            is_receipt: true,
-            kind: 'expense',
-            receiver: 'Mollie B.V.',
-            ref_number: inv.reference,
-            total_price: Number(inv.grossAmount),
-          });
+          const amount = Number(inv.grossAmount);
+          // Mollie stellt deutschen Kunden ohne Umsatzsteuer in Rechnung
+          // (Reverse Charge); daher Steuersatz 0.
+          const id = await easyVerein.createInvoiceWithItems(
+            {
+              date: inv.issuedAt,
+              description: 'Transaktionsgebühren',
+              gross: true,
+              inv_number: inv.invoiceNumber,
+              is_draft: true,
+              is_receipt: true,
+              kind: 'expense',
+              receiver: 'Mollie B.V.',
+              ref_number: inv.reference,
+              tax_rate: 0,
+              total_price: amount,
+            },
+            [{ title: 'Transaktionsgebühren', quantity: 1, unit_price: amount, tax_rate: 0, gross: true }],
+          );
           log.info(`${label}: lade PDF nach easyVerein hoch …`);
           await easyVerein.uploadInvoiceFile(id, `${inv.invoiceNumber}.pdf`, pdf);
           log.info(`${label}: als Rechnungsentwurf ${id} angelegt.`);

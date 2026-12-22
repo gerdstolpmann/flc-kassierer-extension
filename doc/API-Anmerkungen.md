@@ -71,6 +71,16 @@ Feldnamen abgeglichen mit dem offiziellen Node-SDK
    Host-Berechtigung. Der Link enthält einen Hash und wird ohne Token
    abgerufen.
 
+## easyVerein: Rechnung mit Betrag anlegen
+
+easyVerein zeigt als Betrag einer Rechnung die Summe ihrer Positionen an. Eine
+Rechnung, die nur total_price setzt, erscheint mit Betrag 0. Rechnungen mit
+Betrag werden daher zusammen mit einer Position angelegt:
+`POST /api/v3.0/invoice/create-invoice` mit den Feldern der Rechnung und
+`invoice_items: [{title, quantity, unit_price, tax_rate, gross}]` (Antwort 201
+mit der Rechnung). tax_rate und gross müssen bei Rechnung und Positionen
+übereinstimmen. Quelle: python-easyverein (`create_with_items`).
+
 ## easyVerein: Rechnungsnummer suchen
 
 Ob eine Rechnungsnummer schon vorkommt, wird mit

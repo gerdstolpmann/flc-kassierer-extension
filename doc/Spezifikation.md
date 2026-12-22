@@ -129,6 +129,11 @@ easyVerein hochgeladen. Die Felder sollten wie folgt gesetzt werden:
  - receiver: "Mollie B.V."
  - ref_number: die Referenznummer (also NICHT "inv_")
  - total_price: der Bruttobetrag
+ - tax_rate: 0 (Mollie berechnet keine Umsatzsteuer, Reverse Charge)
+
+Damit easyVerein den Betrag anzeigt, wird die Rechnung zusammen mit einer
+Rechnungsposition angelegt: Titel "Transaktionsgebühren", Menge 1,
+Einzelpreis = Bruttobetrag, Steuersatz 0, gross true.
 
 Außerdem wird das zugehörige PDF von Mollie heruntergeladen und nach
 easyVerein hochgeladen.
