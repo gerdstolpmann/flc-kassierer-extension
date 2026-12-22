@@ -14,7 +14,8 @@ Man kann sie aber jederzeit überschreiben.
 
 Folgende Token können eingegeben werden:
  - pretix-Token
- - Mollie-Token
+ - Mollie-Token (ein Organisations-Token mit der Berechtigung
+   "invoices.read"; ein API-Schlüssel live_… genügt für Rechnungen nicht)
  - SumUp-Token
  - easyVerein-Token
 
@@ -90,7 +91,7 @@ und nach dem Drücken des "LOS"-Buttons wird dieser ausgeführt.
 
 Um den Auftrag einzugeben wird auf die "invoices"-API des
 Zahlungsdienstleisters Mollie zugegriffen (mollie.com), und alle
-Rechnungdaten nicht älter als 6 Monate werden geladen. Bei Molllie
+Rechnungsdaten nicht älter als 6 Monate werden geladen. Bei Mollie
 wird einmal pro Monat eine Rechnung ausgestellt, nämlich am Anfang
 des Folgemonats, auf den sich die Leistung bezieht. Die wesentlichen
 Rechnungsdaten werden in einer Tabelle angezeigt:
@@ -102,9 +103,11 @@ Rechnungsdaten werden in einer Tabelle angezeigt:
  - ein Link zum PDF (mit dem Link wird das PDF in einem externen
    PDF-Reader angezeigt)
 
-Die "abgeleitete Rechnungsnummer" hat die Form MOLLLIE-<jahr>-<monat>,
+Die "abgeleitete Rechnungsnummer" hat die Form MOLLIE-<jahr>-<monat>,
 wobei <jahr> die vierstellige Jahreszahl und <monat> der Leistungsmonat
-ist.
+ist (zweistellig, z.B. MOLLIE-2026-09). Der Leistungsmonat steht in den
+Rechnungspositionen ("period"); fehlt er, ist es der Monat vor dem
+Rechnungsdatum.
 
 Außerdem werden die abgeleiteten Rechnungsnummern mit easyVerein abgeglichen.
 Ist eine Nummer bereits in easyVerein bekannt, kann davon ausgegangen werden,

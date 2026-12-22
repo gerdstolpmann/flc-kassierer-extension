@@ -89,6 +89,7 @@ button:disabled { background: #e4e7ec; border-color: #e4e7ec; color: #98a2b3; cu
 table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
 th, td { text-align: left; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--border); }
 th { background: var(--bg); }
+th.amount, td.amount { text-align: right; white-space: nowrap; }
 
 /* Ausführungsprotokoll */
 .log-section { margin-top: 1.5rem; }

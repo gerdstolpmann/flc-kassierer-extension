@@ -36,23 +36,27 @@ export class EasyVereinClient {
    * verknüpfte Adresse. Den Betrag trägt der Kassierer später in easyVerein ein.
    */
   async createExpenseDraft(draft: ExpenseDraft): Promise<number> {
+    return this.createInvoice({
+      is_draft: true,
+      is_receipt: true,
+      kind: 'expense',
+      gross: true,
+      total_price: 0,
+      receiver: draft.receiver.trim() || 'unbekannt',
+      description: draft.description,
+    });
+  }
+
+  /**
+   * Legt eine Rechnung mit den angegebenen Feldern an und gibt die ID zurück.
+   * Feldnamen in snake_case; unbekannte Felder ignoriert die API stillschweigend.
+   */
+  async createInvoice(fields: Record<string, unknown>): Promise<number> {
     const res = await request({
       url: `${BASE_URL}/invoice`,
       method: 'POST',
       headers: this.headers(),
-      // Unbekannte Felder ignoriert die API stillschweigend; daher snake_case beachten.
-      body: {
-        kind: 'json',
-        value: {
-          is_draft: true,
-          is_receipt: true,
-          kind: 'expense',
-          gross: true,
-          total_price: 0,
-          receiver: draft.receiver.trim() || 'unbekannt',
-          description: draft.description,
-        },
-      },
+      body: { kind: 'json', value: fields },
     });
     const id = (res.body as { id?: unknown } | null)?.id;
     if (res.status !== 201 || typeof id !== 'number') {
@@ -62,6 +66,28 @@ export class EasyVereinClient {
       );
     }
     return id;
+  }
+
+  /**
+   * Prüft, welche der Rechnungsnummern in easyVerein bereits vorkommen.
+   * Gefiltert wird serverseitig nach inv_number; das Ergebnis wird zusätzlich
+   * verglichen, damit ein nicht unterstützter Filter keine Treffer vortäuscht.
+   */
+  async existingInvoiceNumbers(numbers: string[]): Promise<Set<string>> {
+    const found = new Set<string>();
+    for (const number of numbers) {
+      const res = await request({
+        url: `${BASE_URL}/invoice?inv_number=${encodeURIComponent(number)}&limit=100`,
+        headers: this.headers(),
+      });
+      const body = res.body as { results?: unknown } | unknown[] | null;
+      const list = Array.isArray(body) ? body : (body as { results?: unknown } | null)?.results;
+      if (!Array.isArray(list)) {
+        throw new Error(`Unerwartete Antwort von easyVerein: ${JSON.stringify(res.body).slice(0, 300)}`);
+      }
+      if (list.some((inv) => invoiceNumberOf(inv) === number)) found.add(number);
+    }
+    return found;
   }
 
   /** Lädt das Belegbild zu einer bestehenden Rechnung hoch. */
@@ -92,6 +118,12 @@ export class EasyVereinClient {
     await this.uploadInvoiceFile(id, filename, pdf);
     return id;
   }
+}
+
+function invoiceNumberOf(invoice: unknown): unknown {
+  if (typeof invoice !== 'object' || invoice === null) return undefined;
+  const inv = invoice as Record<string, unknown>;
+  return inv.inv_number ?? inv.invNumber;
 }
 
 /**

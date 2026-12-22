@@ -105,6 +105,7 @@ src/
     settings.ts           Einstellungen in chrome.storage.local
   api/
     easyverein.ts         easyVerein-Client (Rechnungsentwürfe)
+    mollie.ts             Mollie-Client (Rechnungen von Mollie)
     mail.ts               Zugriff auf das Postfach über den Dienst mail-bridge
   ui/
     common.css            gemeinsames Design aller Unterseiten
@@ -115,6 +116,7 @@ src/
     index.html            Startseite
     settings/             Unterseite „Einstellungen“
     email-invoices/       Unterseite „E-Mail-Rechnungen hochladen“
+    mollie-invoices/      Unterseite „Mollie-Rechnungen holen“
 ```
 
 ### Web-Requests und CORS

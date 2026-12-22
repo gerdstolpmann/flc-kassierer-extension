@@ -1,0 +1,142 @@
+/**
+ * Client für die Invoices-API von Mollie (siehe doc/API-Anmerkungen.md).
+ *
+ * Die Invoices-API liefert die Rechnungen, die Mollie dem Verein stellt
+ * (Transaktionsgebühren). Sie verlangt ein Organisations-Token
+ * (Organization Access Token) mit der Berechtigung "invoices.read";
+ * ein API-Schlüssel (live_…/test_…) genügt nicht.
+ *
+ * Feldnamen abgeglichen mit dem offiziellen Node-SDK
+ * (https://github.com/mollie/mollie-api-node, src/data/invoices/data.ts).
+ */
+import { request } from '../shared/http';
+import type { HttpResponse } from '../shared/messages';
+
+const BASE_URL = 'https://api.mollie.com/v2';
+
+/** Höchste Seitengröße der Mollie-API. */
+const PAGE_LIMIT = 250;
+
+interface Amount {
+  value: string;
+  currency: string;
+}
+
+interface InvoiceData {
+  id: string;
+  reference: string;
+  status: string;
+  grossAmount: Amount;
+  issuedAt: string;
+  lines?: { period?: string }[];
+  _links?: { pdf?: { href?: string } };
+}
+
+export interface MollieInvoice {
+  /** Rechnungs-ID ("inv_…"). */
+  id: string;
+  /** Referenznummer, z.B. "2024.10000". */
+  reference: string;
+  /** Rechnungsdatum (YYYY-MM-DD). */
+  issuedAt: string;
+  /** Leistungsmonat (YYYY-MM). */
+  period: string;
+  /** Abgeleitete Rechnungsnummer, z.B. "MOLLIE-2024-09". */
+  invoiceNumber: string;
+  /** Bruttobetrag als Dezimalzahl in Textform, z.B. "54.45". */
+  grossAmount: string;
+  currency: string;
+  /** Link zum PDF; ohne Anmeldung abrufbar. */
+  pdfUrl: string | undefined;
+}
+
+export class MollieClient {
+  constructor(private readonly token: string) {}
+
+  /** Liefert alle Rechnungen ab dem Datum `since` (YYYY-MM-DD), neueste zuerst. */
+  async listInvoices(since: string): Promise<MollieInvoice[]> {
+    const result: MollieInvoice[] = [];
+    let url: string | undefined = `${BASE_URL}/invoices?limit=${PAGE_LIMIT}`;
+    while (url) {
+      const res = await request(
+        { url, headers: { Authorization: `Bearer ${this.token}` } },
+        { allowErrorStatus: true },
+      );
+      checkResponse(res);
+      const body = res.body as {
+        _embedded?: { invoices?: InvoiceData[] };
+        _links?: { next?: { href?: string } | null };
+      } | null;
+      const page = body?._embedded?.invoices;
+      if (!Array.isArray(page)) {
+        throw new Error(`Unerwartete Antwort von Mollie: ${JSON.stringify(res.body)}`);
+      }
+      let reachedOlder = false;
+      for (const data of page) {
+        if (data.issuedAt < since) {
+          reachedOlder = true;
+          continue;
+        }
+        result.push(toInvoice(data));
+      }
+      // Mollie liefert die neuesten Rechnungen zuerst.
+      url = reachedOlder ? undefined : (body?._links?.next?.href ?? undefined);
+    }
+    return result.sort((a, b) => b.issuedAt.localeCompare(a.issuedAt));
+  }
+
+  /** Lädt das PDF einer Rechnung herunter. */
+  async downloadPdf(invoice: MollieInvoice): Promise<Uint8Array> {
+    if (!invoice.pdfUrl) throw new Error('Mollie stellt für diese Rechnung kein PDF bereit.');
+    const res = await request({ url: invoice.pdfUrl, responseType: 'bytes' });
+    const pdf = Uint8Array.fromBase64(res.body as string);
+    // Statt des PDFs könnte z.B. eine Anmeldeseite kommen.
+    if (new TextDecoder().decode(pdf.subarray(0, 5)) !== '%PDF-') {
+      throw new Error(
+        `Mollie hat kein PDF geliefert (Content-Type: ${res.headers['content-type'] ?? 'unbekannt'}).`,
+      );
+    }
+    return pdf;
+  }
+}
+
+function toInvoice(data: InvoiceData): MollieInvoice {
+  const period = servicePeriod(data);
+  return {
+    id: data.id,
+    reference: data.reference,
+    issuedAt: data.issuedAt,
+    period,
+    invoiceNumber: `MOLLIE-${period}`,
+    grossAmount: data.grossAmount.value,
+    currency: data.grossAmount.currency,
+    pdfUrl: data._links?.pdf?.href,
+  };
+}
+
+/**
+ * Leistungsmonat: steht in den Rechnungspositionen ("period", YYYY-MM).
+ * Fehlt er, ist es der Monat vor dem Rechnungsdatum, da Mollie am Anfang des
+ * Folgemonats abrechnet.
+ */
+function servicePeriod(data: InvoiceData): string {
+  const fromLines = data.lines?.find((l) => /^\d{4}-\d{2}$/.test(l.period ?? ''))?.period;
+  if (fromLines) return fromLines;
+  const [year, month] = data.issuedAt.split('-').map(Number);
+  const d = new Date(Date.UTC(year!, month! - 2, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+function checkResponse(res: HttpResponse): void {
+  if (res.ok) return;
+  const detail = (res.body as { detail?: unknown } | null)?.detail;
+  const suffix = typeof detail === 'string' ? ` (${detail})` : '';
+  if (res.status === 401 || res.status === 403) {
+    throw new Error(
+      `Mollie lehnt den Zugriff ab (HTTP ${res.status})${suffix}. Für Rechnungen wird ein ` +
+        'Organisations-Token mit der Berechtigung „invoices.read“ benötigt; ein API-Schlüssel ' +
+        '(live_…) genügt nicht. Bitte das Mollie-Token in den Einstellungen prüfen.',
+    );
+  }
+  throw new Error(`Fehler von Mollie (HTTP ${res.status})${suffix}`);
+}
