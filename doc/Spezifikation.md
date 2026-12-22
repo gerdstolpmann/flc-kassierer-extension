@@ -78,3 +78,59 @@ Metadaten angegeben.
 Nach erfolgreichem Hochladen wird die E-Mail mit dem Schlagwort für erledigte
 E-Mails markiert. Schlägt nur das Markieren fehl, wird das im Protokoll als
 Warnung vermerkt; der Auftrag läuft weiter.
+
+# Unterseite "Mollie-Rechnungen holen"
+
+Diese Unterseite benötigt sowohl das Mollie-Token als auch das
+easyVerein-Token. Wenn eines nicht vorhanden ist, wird sofort
+ein Fehler angezeigt.
+
+Wie in den anderen Unterseiten wird zunächst ein Auftrag spezifiziert,
+und nach dem Drücken des "LOS"-Buttons wird dieser ausgeführt.
+
+Um den Auftrag einzugeben wird auf die "invoices"-API des
+Zahlungsdienstleisters Mollie zugegriffen (mollie.com), und alle
+Rechnungdaten nicht älter als 6 Monate werden geladen. Bei Molllie
+wird einmal pro Monat eine Rechnung ausgestellt, nämlich am Anfang
+des Folgemonats, auf den sich die Leistung bezieht. Die wesentlichen
+Rechnungsdaten werden in einer Tabelle angezeigt:
+
+ - Rechnungs-ID ("inv_"-Nummer)
+ - Referenznummer
+ - abgeleitete Rechnungsnummer (siehe unten)
+ - Bruttobetrag
+ - ein Link zum PDF (mit dem Link wird das PDF in einem externen
+   PDF-Reader angezeigt)
+
+Die "abgeleitete Rechnungsnummer" hat die Form MOLLLIE-<jahr>-<monat>,
+wobei <jahr> die vierstellige Jahreszahl und <monat> der Leistungsmonat
+ist.
+
+Außerdem werden die abgeleiteten Rechnungsnummern mit easyVerein abgeglichen.
+Ist eine Nummer bereits in easyVerein bekannt, kann davon ausgegangen werden,
+dass die Rechnung bereits früher nach easyVerein hochgeladen wurde. In diesem
+Fall wird die Rechnung in der Tabelle als "hochgeladen" markiert.
+
+Die Rechnungen können durch Anklicken einer Checkbox ausgewählt werden.
+
+Nach dem Drücken auf "LOS" werden die ausgewählten Rechnungen nach
+easyVerein hochgeladen. Die Felder sollten wie folgt gesetzt werden:
+
+ - date: Das Datum der Rechnung
+ - description: fest "Transaktionsgebühren"
+ - gross: true
+ - inv_number: die abgeleitete Rechnungsnummer
+ - is_draft: true
+ - is_receipt: true
+ - kind: "expense"
+ - receiver: "Mollie B.V."
+ - ref_number: die Referenznummer (also NICHT "inv_")
+ - total_price: der Bruttobetrag
+
+Außerdem wird das zugehörige PDF von Mollie heruntergeladen und nach
+easyVerein hochgeladen.
+
+Nachdem "LOS" geklickt wurde, wird ein Fortschrittsbericht ausgegeben.
+Wenn es zu einem Fehler kommt, wird die Verarbeitung abgebrochen.
+Dabei soll möglichst klar werden, welche Rechnung zu dem Fehler
+geführt hat.

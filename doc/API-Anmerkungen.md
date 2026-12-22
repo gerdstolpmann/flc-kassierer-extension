@@ -2,7 +2,7 @@
 
 ## easyVerein
 
-Die v3.3-Version der API ist hier dokumentiert:
+Die v3.0-Version der API ist hier dokumentiert:
 https://docs.easyverein.com/api/reference/#v30/v30/description/introduction
 
 Das Token muss am "Authorization"-Header als Bearer-Token gesendet werden.
@@ -44,3 +44,6 @@ Hinweise zu Feldnamen und Werten:
    der Python-Bibliothek python-easyverein
    (https://github.com/waza-ari/python-easyverein).
 
+## Mollie-API
+
+Die API ist hier dokumentiert: https://docs.mollie.com/reference/
