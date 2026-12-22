@@ -1,0 +1,166 @@
+import { EasyVereinClient } from '../../api/easyverein';
+import { MollieClient, type MollieInvoice } from '../../api/mollie';
+import { loadSettings } from '../../shared/settings';
+import { byId, el } from '../../ui/dom';
+import { renderLayout } from '../../ui/layout';
+import { createTask } from '../../ui/task';
+
+renderLayout('mollie-invoices');
+
+const app = byId('app');
+
+/** Rechnungen, die älter sind, werden nicht angezeigt. */
+const MAX_AGE_MONTHS = 6;
+
+async function main(): Promise<void> {
+  app.append(el('h1', {}, 'Mollie-Rechnungen holen'));
+  const settings = await loadSettings();
+  const settingsLink = el('a', { href: chrome.runtime.getURL('pages/settings/index.html') }, 'Einstellungen');
+
+  const { mollieToken, easyvereinToken } = settings;
+  if (!mollieToken || !easyvereinToken) {
+    const missing = [!mollieToken && 'das Mollie-Token', !easyvereinToken && 'das easyVerein-Token'].filter(Boolean);
+    app.append(el('p', { class: 'notice error' }, `Es fehlt ${missing.join(' und ')}. Siehe `, settingsLink, '.'));
+    return;
+  }
+
+  const mollie = new MollieClient(mollieToken);
+  const easyVerein = new EasyVereinClient(easyvereinToken);
+
+  const status = el('p', { class: 'muted' }, 'Lade Rechnungen von Mollie …');
+  app.append(status);
+
+  let invoices: MollieInvoice[];
+  try {
+    invoices = await mollie.listInvoices(monthsAgo(MAX_AGE_MONTHS));
+  } catch (err) {
+    status.replaceWith(el('p', { class: 'notice error' }, errorText(err)));
+    return;
+  }
+  if (invoices.length === 0) {
+    status.replaceWith(el('p', {}, `Mollie hat in den letzten ${MAX_AGE_MONTHS} Monaten keine Rechnungen gestellt.`));
+    return;
+  }
+
+  // Abgleich mit easyVerein: bekannte Rechnungsnummern gelten als hochgeladen.
+  status.textContent = 'Gleiche mit easyVerein ab …';
+  let uploaded = new Set<string>();
+  let checkFailed: string | undefined;
+  try {
+    uploaded = await easyVerein.existingInvoiceNumbers(invoices.map((i) => i.invoiceNumber));
+  } catch (err) {
+    checkFailed = errorText(err);
+  }
+
+  const checkboxes = new Map<MollieInvoice, HTMLInputElement>();
+  const statusCells = new Map<MollieInvoice, HTMLTableCellElement>();
+  const tbody = el('tbody');
+  for (const inv of invoices) {
+    const cb = el('input', { type: 'checkbox' });
+    checkboxes.set(inv, cb);
+    const statusCell = el('td', {}, checkFailed ? '?' : uploaded.has(inv.invoiceNumber) ? '✓ hochgeladen' : '');
+    statusCells.set(inv, statusCell);
+    tbody.append(
+      el(
+        'tr',
+        {},
+        el('td', {}, cb),
+        el('td', {}, formatDate(inv.issuedAt)),
+        el('td', {}, inv.id),
+        el('td', {}, inv.reference),
+        el('td', {}, inv.invoiceNumber),
+        el('td', { class: 'amount' }, formatAmount(inv)),
+        el('td', {}, inv.pdfUrl ? el('a', { href: inv.pdfUrl, target: '_blank', rel: 'noopener noreferrer' }, 'PDF') : '–'),
+        statusCell,
+      ),
+    );
+  }
+  const table = el(
+    'table',
+    {},
+    el(
+      'thead',
+      {},
+      el(
+        'tr',
+        {},
+        el('th', {}, ''),
+        el('th', {}, 'Datum'),
+        el('th', {}, 'Rechnungs-ID'),
+        el('th', {}, 'Referenz'),
+        el('th', {}, 'Rechnungsnummer'),
+        el('th', { class: 'amount' }, 'Brutto'),
+        el('th', {}, 'PDF'),
+        el('th', {}, 'Status'),
+      ),
+    ),
+    tbody,
+  );
+  status.replaceWith(table);
+  if (checkFailed) {
+    app.append(el('p', { class: 'notice error' }, `Der Abgleich mit easyVerein ist fehlgeschlagen: ${checkFailed}`));
+  }
+
+  const taskContainer = el('div');
+  app.append(el('p', {}, 'Jetzt ausgewählte Rechnungen nach easyVerein hochladen?'), taskContainer);
+
+  createTask({
+    container: taskContainer,
+    run: async (log) => {
+      const selected = [...checkboxes].filter(([, cb]) => cb.checked).map(([inv]) => inv);
+      if (selected.length === 0) throw new Error('Es ist keine Rechnung ausgewählt.');
+      for (const inv of selected) {
+        const label = `Rechnung ${inv.invoiceNumber} (${inv.id}, Referenz ${inv.reference})`;
+        try {
+          if (inv.currency !== 'EUR') throw new Error(`Die Rechnung ist nicht in Euro, sondern in ${inv.currency}.`);
+          log.info(`${label}: lade PDF von Mollie …`);
+          const pdf = await mollie.downloadPdf(inv);
+          log.info(`${label}: lege Rechnung in easyVerein an …`);
+          const id = await easyVerein.createInvoice({
+            date: inv.issuedAt,
+            description: 'Transaktionsgebühren',
+            gross: true,
+            inv_number: inv.invoiceNumber,
+            is_draft: true,
+            is_receipt: true,
+            kind: 'expense',
+            receiver: 'Mollie B.V.',
+            ref_number: inv.reference,
+            total_price: Number(inv.grossAmount),
+          });
+          log.info(`${label}: lade PDF nach easyVerein hoch …`);
+          await easyVerein.uploadInvoiceFile(id, `${inv.invoiceNumber}.pdf`, pdf);
+          log.info(`${label}: als Rechnungsentwurf ${id} angelegt.`);
+        } catch (err) {
+          throw new Error(`${label}: ${errorText(err)}`);
+        }
+        statusCells.get(inv)!.textContent = '✓ hochgeladen';
+        checkboxes.get(inv)!.checked = false;
+      }
+    },
+  });
+}
+
+/** Datum vor `months` Monaten im Format YYYY-MM-DD (Ortszeit). */
+function monthsAgo(months: number): string {
+  const d = new Date();
+  d.setMonth(d.getMonth() - months);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function formatDate(iso: string): string {
+  const [y, m, d] = iso.split('-');
+  return y && m && d ? `${d}.${m}.${y}` : iso;
+}
+
+function formatAmount(inv: MollieInvoice): string {
+  const value = Number(inv.grossAmount);
+  if (Number.isNaN(value)) return `${inv.grossAmount} ${inv.currency}`;
+  return value.toLocaleString('de-DE', { style: 'currency', currency: inv.currency });
+}
+
+function errorText(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+void main();

@@ -2,7 +2,7 @@
 
 ## easyVerein
 
-Die v3.3-Version der API ist hier dokumentiert:
+Die v3.0-Version der API ist hier dokumentiert:
 https://docs.easyverein.com/api/reference/#v30/v30/description/introduction
 
 Das Token muss am "Authorization"-Header als Bearer-Token gesendet werden.
@@ -44,3 +44,36 @@ Hinweise zu Feldnamen und Werten:
    der Python-Bibliothek python-easyverein
    (https://github.com/waza-ari/python-easyverein).
 
+## Mollie-API
+
+Die API ist hier dokumentiert: https://docs.mollie.com/reference/
+
+Feldnamen abgeglichen mit dem offiziellen Node-SDK
+(https://github.com/mollie/mollie-api-node, src/data/invoices/data.ts).
+
+### Rechnungen (Invoices-API)
+
+ - `GET https://api.mollie.com/v2/invoices?limit=250` (höchstens 250 pro
+   Seite), neueste zuerst. Die Rechnungen stehen in `_embedded.invoices`,
+   die nächste Seite in `_links.next.href` (`null` auf der letzten Seite).
+   Filter: `reference`, `year`.
+ - Die Invoices-API verlangt ein Organisations-Token (Organization Access
+   Token) mit der Berechtigung `invoices.read`, als Bearer-Token. Ein
+   API-Schlüssel (`live_…`/`test_…`) genügt nicht.
+ - Felder einer Rechnung: `id` ("inv_…"), `reference` (z.B. "2024.10000"),
+   `status` (open, paid, overdue), `issuedAt`/`paidAt`/`dueAt`
+   (YYYY-MM-DD), `netAmount`/`vatAmount`/`grossAmount`
+   (`{"value": "54.45", "currency": "EUR"}`), `lines` mit `period`
+   (Leistungsmonat YYYY-MM), `description`, `count`, `vatPercentage`,
+   `amount`.
+ - `_links.pdf.href` verweist auf `https://www.mollie.com/merchant/download/invoice/<id>/<hash>`,
+   also nicht auf api.mollie.com; die Erweiterung braucht dafür eine eigene
+   Host-Berechtigung. Der Link enthält einen Hash und wird ohne Token
+   abgerufen.
+
+## easyVerein: Rechnungsnummer suchen
+
+Ob eine Rechnungsnummer schon vorkommt, wird mit
+`GET /api/v3.0/invoice?inv_number=<nummer>` geprüft. Da die API unbekannte
+Filter stillschweigend ignoriert, vergleicht die Erweiterung die Nummern der
+gelieferten Rechnungen zusätzlich selbst.
