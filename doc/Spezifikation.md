@@ -142,3 +142,32 @@ Nachdem "LOS" geklickt wurde, wird ein Fortschrittsbericht ausgegeben.
 Wenn es zu einem Fehler kommt, wird die Verarbeitung abgebrochen.
 Dabei soll möglichst klar werden, welche Rechnung zu dem Fehler
 geführt hat.
+
+## Zusatzfunktion: Umsatzsteuer
+
+Da Mollie in den Niederlanden beheimatet ist, müssen wir Umsatzsteuer
+nach §13b Umsatzsteuergesetz abführen. Hierzu müssen Belege generiert
+werden.
+
+Diese Zusatzfunktion wird durch eine Checkbox aktiviert, die direkt
+vor dem "LOS"-Button platziert ist. Wenn aktiviert, passiert folgendes
+zusätzlich nach dem Hochladen jeder Mollie-Rechnung:
+
+Es wird ein Eigenbeleg in easyVerein als Entwurf angelegt.
+
+ - date: Das Datum der Rechnung
+ - description: fest "Umsatzsteuer nach §13b Umsatzsteuergesetz"
+ - gross: true
+ - inv_number: die abgeleitete Rechnungsnummer mit angehängtem String "-TAX"
+ - is_draft: true
+ - is_receipt: false
+ - kind: "selfissuedreceipt"
+ - total_price: siehe unten
+ - tax_rate: 0 (keine Umsatzsteuer auf Umsatzsteuer)
+ 
+Der Betrag des Belegs ist 19% des in der Mollie-Rechnung ausgewiesenen Betrags,
+d.h. total_price wird auf diesen Wert gesetzt.
+
+Außerdem wird eine Zeile zum Beleg hinzugefügt: 
+"19% Umsatzsteuer des in der Rechnung <ableleitete Rechnungsnummer>
+ausgewiesenen Betrags".
