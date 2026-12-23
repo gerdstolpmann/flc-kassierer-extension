@@ -230,7 +230,7 @@ dass statt "Bearer" der Präfix "Token" verwendet wird.
 
 ### Organisator
 
-Der Organisator ist fest "FLC".
+Der Organisator ist fest "FLC" (in Großbuchstaben).
 
 ### Event-Kurznamen
 
@@ -242,7 +242,7 @@ der URL auf.
 `GET /api/v1/organizers/(organizer)/events/(event)/invoices/`
 
 Das pretix-System ist so konfiguriert, dass Rechnungen mit
-`T-` anfangen, gefolgt vonn der Jahreszahl und einer fünfstelligen
+`T-` anfangen, gefolgt von der Jahreszahl und einer fünfstelligen
 Nummer, z.B. "T-2026-00020". Die Rechnungsnummer speichert
 pretix im Feld `number`.
 
@@ -256,3 +256,25 @@ wird.
 
 Um den Gesamtbetrag einer Rechnung zu ermitteln, müssen die
 Rechnungszeilen aufaddiert werden.
+
+Listen liefern höchstens 50 Einträge pro Seite; die nächste Seite steht in
+`next`. Nach Datum kann nicht gefiltert werden, aber mit `ordering=-date`
+nach Datum absteigend sortiert werden. Weitere Felder: `date`
+(Rechnungsdatum), `order` (Bestellnummer), `invoice_to_company`,
+`invoice_to_name`, `lines[].description`, `lines[].gross_value`.
+
+`GET .../invoices/(number)/download/` liefert das PDF. Ist es noch nicht
+erzeugt, antwortet pretix mit HTTP 409; dann nach einigen Sekunden erneut
+anfragen. Bei HTTP 429 (Rate-Limit) ebenfalls warten.
+
+### Endpunkt `orders`
+
+`GET /api/v1/organizers/(organizer)/events/(event)/orders/(code)/` liefert
+eine Bestellung mit `payments` (Zahlungen) und `refunds` (Erstattungen).
+Beide haben `provider` (Zahlungsart, z.B. "banktransfer" oder
+"mollie_creditcard") und `state` ("confirmed" bzw. "done" für
+abgeschlossene Vorgänge).
+
+Quelle: pretix-Dokumentation im Repository
+https://github.com/pretix/pretix (doc/api/resources/invoices.rst,
+orders.rst, doc/api/fundamentals.rst).
