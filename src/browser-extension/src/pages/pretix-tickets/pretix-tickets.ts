@@ -221,7 +221,7 @@ async function uploadInvoice(
       is_receipt: true,
       kind: inv.totalCents >= 0 ? 'revenue' : 'expense',
       receiver,
-      ref_number: `${event}-${inv.order}`,
+      ref_number: `${event.toUpperCase()}-${inv.order}`,
       tax_rate: 0,
       total_price: total,
     },

@@ -484,7 +484,8 @@ danach bestätigt (is_draft auf false); der Beleg ist dann nicht mehr
  - receiver: der Name des Bestellers. Falls unbekannt, "Anonymer Besteller".
    (pretix gibt den Namen als `invoice_to_company` (falls gesetzt) oder
    sonst in `invoice_to_name` zurück.)
- - ref_number: der String <kurzname>-<bestellnummer>
+ - ref_number: der String <KURZNAME>-<bestellnummer>, wobei der Kurzname der
+   Veranstaltung in Großbuchstaben umgewandelt wird (z.B. FF2026-AB12C)
  - total_price: der Absolutwert des Bruttobetrags
  - tax_rate: 0 (keine Steuerberechnung)
 
