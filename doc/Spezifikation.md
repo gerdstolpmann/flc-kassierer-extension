@@ -14,8 +14,9 @@ Man kann sie aber jederzeit überschreiben.
 
 Folgende Token können eingegeben werden:
  - pretix-Token
- - Mollie-Token (ein Organisations-Token mit der Berechtigung
-   "invoices.read"; ein API-Schlüssel live_… genügt für Rechnungen nicht)
+ - Mollie-Token (ein Organisations-Token mit den Berechtigungen
+   "invoices.read", "settlements.read" und "balances.read"; ein
+   API-Schlüssel live_… genügt nicht)
  - SumUp-Token
  - easyVerein-Token
 
@@ -425,7 +426,8 @@ in der Buchungstabelle (Unterseite "Buchungen") angelegt:
 
 Diese Unterseite benötigt sowohl das pretix-Token als auch das
 easyVerein-Token. Wenn eines nicht vorhanden ist, wird sofort
-ein Fehler angezeigt.
+ein Fehler angezeigt. Zum Buchen wird außerdem das Mollie-Token benötigt
+(Berechtigung "balances.read").
 
 Hier geht es darum, die PDF-Rechnungen zu Tickets aus der
 pretix-Installation bei https://tickets.flc-cloud.de abzuholen und
@@ -451,9 +453,18 @@ möglich, wird das Projekt automatisch aus dem Kurznamen bestimmt
  - wenn der Kurzname mit "weihnacht" beginnt, ist das Projekt "WEIH"
  - wenn der Kurzname mit "workshop" beginnt, ist das Projekt "WORK"
 
-Passt nichts davon, bleibt das Projekt initial leer.
+Passt nichts davon, bleibt das Projekt initial leer. Die Vorbelegung
+greift nur, wenn es das Projekt in easyVerein gibt und der Benutzer noch
+kein Projekt von Hand gewählt hat.
 
-Außerdem kann die Sphäre angegeben werden.
+Außerdem kann die Sphäre angegeben werden. Beim Buchen ist sie Pflicht.
+
+Projekt und Sphäre werden nur angezeigt, wenn ein Buchungskonto gewählt
+ist. Beim Klick auf NACHSEHEN wird geprüft, dass es das Buchungskonto, das
+Bankkonto "Mollie-Verrechnungskonto" und ggf. das Projekt in easyVerein
+gibt (über den Cache wie auf der Seite "Buchungen"). Werden die Angaben
+nach NACHSEHEN geändert, verschwindet die Tabelle; es muss erneut
+nachgesehen werden.
 
 Nachdem auf NACHSEHEN geklickt worden ist, werden die Rechnungen zu
 den Tickets gesucht, die zu der Veranstaltung passen und ein
@@ -462,15 +473,17 @@ wird geprüft, ob die Rechnung schon nach easyVerein hochgeladen worden
 ist (Suche nach der Rechnungsnummer in inv_number). Da pretix nicht
 nach Datum filtern kann, werden die Rechnungen nach Datum absteigend
 geholt; das Holen endet, sobald Rechnungen vor dem Startdatum
-kommen. Rechnungen, deren Bezahlung noch nicht abgeschlossen ist,
-werden stillschweigend ignoriert. Die so bestimmten Rechnungen werden
-in einer Tabelle angezeigt. Die Spalten sind:
+kommen. Soll gebucht werden, wird außerdem jede Rechnung einer
+Mollie-Transaktion zugeordnet (siehe unten). Die so bestimmten Rechnungen
+werden in einer Tabelle angezeigt. Die Spalten sind:
  - Rechnungsnummer (T-...)
  - Rechnungsdatum
  - Bestellnummer (in pretix `order` genannt)
  - Art: "Rechnung" oder "Rechnungskorrektur"
  - Brutto-Betrag (Summe der Rechnungszeilen; bei Korrekturen negativ)
  - Status: "✓ hochgeladen", wenn die Rechnung schon in easyVerein ist
+ - nur beim Buchen: Mollie – der Zahlbetrag der zugeordneten Transaktion,
+   oder eine Warnung bzw. ein Fehler (siehe unten)
 
 Wie in den anderen Tabellen kann man die Rechnungen mit einer Checkbox
 auswählen. Da diese Tabelle groß werden kann, gibt es zusätzlich die
@@ -522,21 +535,34 @@ Rabatt). tax_rate ist 0 und gross true, wie bei der Rechnung. Steuern
 können unberücksichtigt bleiben.
 
 Wenn gebucht werden soll, wird so vorgegangen: Es wird der Mollie-Endpunkt
-"list balance transactions" verwendet, um alle Transaktionen einzulesen.
-Diese werden durchsucht, und Transaktionen der Typen "payment" und "refund"
-werden näher angeschaut. Die Verbindung zur Rechnung kann nur über die
-Bestellnummer hergestellt werden. Die Bestellnummer taucht im Feld
-context.paymentDescription auf, und zwar in der Form
-<kurzname>-<order>-P-<suffix> wobei der Kurzname wieder in Großbuchstaben
+"list balance transactions" verwendet, um alle Transaktionen einzulesen
+(siehe "Speicher der Mollie-Transaktionen"). Die Verbindung zur Rechnung
+kann nur über die Bestellnummer hergestellt werden. Die Bestellnummer
+taucht im Feld context.paymentDescription auf, und zwar in der Form
+<KURZNAME>-<order>-P-<suffix>, wobei der Kurzname wieder in Großbuchstaben
 angegeben ist (z.B. "Order FF-PARTY-RCVWZ-P-1"). (Der Suffix ist eine
-Zahl, die den Bezahlversuch anzeigt.)
+Zahl, die den Bezahlversuch anzeigt.) Verglichen wird exakt, so dass
+z.B. "FF-PARTY-AB12C" nicht zu "FF-PARTY-AB12CD" passt. Eine Rechnung
+wird nur mit Transaktionen vom Typ "payment" verglichen, eine
+Rechnungskorrektur nur mit Transaktionen vom Typ "refund".
 
-Es ist möglich, dass keine Transaktion gefunden wird, weil die Bezahlung
-noch nicht abgeschlossen ist. In diesem Fall soll die Rechnung nicht
-hochgeladen werden!
-
-Falls mehrere Transaktionen gefunden werden, wird mit einem Fehler
-abgebrochen.
+Das Ergebnis steht in der Spalte "Mollie" der Tabelle:
+ - Rechnungen über 0 € (z.B. Freitickets) haben keine Zahlung: "0 €, keine
+   Buchung". Sie können hochgeladen werden; eine Buchungszeile entsteht
+   nicht.
+ - Wird keine Transaktion gefunden, weil die Bezahlung noch nicht
+   abgeschlossen ist oder nicht über Mollie lief (z.B. Überweisung), wird
+   die Warnung "ohne Mollie-Transaktion" angezeigt. Die Rechnung kann
+   trotzdem hochgeladen werden, eine Buchungszeile wird aber nicht
+   erstellt; die Buchung muss von Hand erfolgen.
+ - Werden mehrere Transaktionen gefunden, wird ein Fehler angezeigt. Die
+   Rechnung kann dann nicht ausgewählt werden.
+ - Ist die Transaktion schon gebucht (siehe unten), wird die Warnung
+   "Transaktion bereits gebucht" angezeigt. Die Rechnung kann hochgeladen
+   werden, eine Buchungszeile wird aber nicht erstellt. Das kommt z.B. vor,
+   wenn eine Bestellung geändert wird: pretix erstellt dann eine
+   Rechnungskorrektur und eine neue Rechnung zur selben Bestellung,
+   ohne dass erneut bezahlt wird.
 
 Aus dem Transaktionsdatensatz wird extrahiert:
  - Die Transaktions-ID im Feld `id`
@@ -551,26 +577,53 @@ Aus dem Transaktionsdatensatz wird extrahiert:
    ist der so erhaltene Zahlbetrag positiv. Beim Typ "refund" ist
    der Zahlbetrag negativ.
 
-Falls der Zahlbetrag nicht plausibel ist, wird mit einem Fehler
-abgebrochen. Gründe:
+Falls der Zahlbetrag nicht plausibel ist, wird ein Fehler angezeigt, und
+die Rechnung kann nicht ausgewählt werden. Gründe:
  - Es handelt sich um eine Rechnung und der Zahlbetrag ist negativ
  - Es handelt sich um eine Rechnungskorrektur und der Zahlbetrag ist positiv
  - Der Absolutwert des Zahlbetrages ist größer als in der Rechnung oder
-   der Rechnunngskorrektur angegeben
+   der Rechnungskorrektur angegeben
 
-Daraus wird eine neue Buchungszeile in der Buchungstabelle (Unterseite
-"Buchungen") angelegt:
- - Datum: das Datum der Transaktion
+Nach dem Hochladen der Rechnung wird daraus eine neue Buchungszeile in der
+Buchungstabelle (Unterseite "Buchungen") angelegt:
+ - Datum: das Datum der Transaktion (in deutscher Zeit)
  - Bankkonto: "Mollie-Verrechnungskonto"
  - Buchungskonto: im Auftrag angegeben
  - Abteilung/Projekt: im Auftrag angegeben
  - Sphäre: im Auftrag angegeben
  - Transaktionsnummer: Die Transaktions-ID
- - Verwendungszweck: "Bestellung <kurzname>-<order>". Falls ein Teilbetrag
-   zurückgehalten wurde, wird der Zweck ergänzt um: " - Teilzahlung, es
-   wurde € <betrag> zurückgehalten".
+ - Verwendungszweck: "Bestellung <KURZNAME>-<order>" (Kurzname in
+   Großbuchstaben). Falls ein Teilbetrag zurückgehalten wurde, wird der
+   Zweck ergänzt um: " - Teilzahlung, es wurde € <betrag> zurückgehalten".
  - Zahler/Empfänger: aus der Rechnung
  - Betrag: der Zahlbetrag mit dem Vorzeichen wie in Mollie
+
+Die Erweiterung merkt sich dauerhaft (in `chrome.storage.local`), für
+welche Transaktionen schon eine Buchungszeile angelegt wurde. So wird
+dieselbe Zahlung nicht zweimal gebucht, auch nicht, wenn die
+Buchungstabelle inzwischen exportiert und geleert wurde. Passt eine
+Transaktion zu mehreren ausgewählten Rechnungen, wird nur für die erste
+eine Buchungszeile angelegt; für die anderen erscheint eine Warnung im
+Ausführungsprotokoll.
+
+## Speicher der Mollie-Transaktionen
+
+Mollie kann in der Liste der Saldo-Transaktionen nicht suchen. Daher
+werden alle Transaktionen geladen und dauerhaft in der Browser-Erweiterung
+gespeichert (`chrome.storage.local`), und zwar alle Typen, nicht nur
+"payment" und "refund", da spätere Funktionen auch andere Typen brauchen
+können. Gespeichert wird der vollständige Datensatz ohne `_links`.
+
+Mollie liefert die Transaktionen nur neueste zuerst; der Parameter `from`
+blättert ab einer Transaktion zu älteren. Daher:
+ - Beim ersten Mal werden alle Seiten geladen (höchstens 250 Transaktionen
+   pro Seite).
+ - Später werden von vorne nur neue Transaktionen geladen, bis eine schon
+   gespeicherte kommt.
+ - Wurde das erste Laden abgebrochen, wird es beim nächsten Mal mit `from`
+   ab der ältesten gespeicherten Transaktion fortgesetzt.
+
+Die Transaktionen werden bei jedem NACHSEHEN mit Buchen aktualisiert.
 
 Weitere Buchungsfälle werden in einer weiteren Unterseite behandelt
 (werden).

@@ -145,6 +145,34 @@ export class MollieClient {
     return result.sort((a, b) => b.settledAt.localeCompare(a.settledAt));
   }
 
+  /**
+   * Eine Seite der Saldo-Transaktionen (Saldo "primary"), neueste zuerst.
+   * Mit `from` beginnt die Seite bei dieser Transaktion (einschließlich)
+   * und geht zu älteren. `next` ist die ID der ersten Transaktion der
+   * nächsten (älteren) Seite oder undefined am Ende.
+   */
+  async balanceTransactionsPage(from?: string): Promise<{ transactions: MollieBalanceTransaction[]; next?: string }> {
+    const query = `limit=${PAGE_LIMIT}` + (from ? `&from=${encodeURIComponent(from)}` : '');
+    const res = await request(
+      { url: `${BASE_URL}/balances/primary/transactions?${query}`, headers: { Authorization: `Bearer ${this.token}` } },
+      { allowErrorStatus: true },
+    );
+    checkResponse(res, 'balances.read');
+    const body = res.body as {
+      _embedded?: { balance_transactions?: (MollieBalanceTransaction & { _links?: unknown })[] };
+      _links?: { next?: { href?: string } | null };
+    } | null;
+    const page = body?._embedded?.balance_transactions;
+    if (!Array.isArray(page)) {
+      throw new Error(`Unerwartete Antwort von Mollie: ${JSON.stringify(res.body).slice(0, 300)}`);
+    }
+    // Links werden nicht gebraucht und kosten nur Speicherplatz.
+    const transactions = page.map(({ _links, ...rest }) => (void _links, rest));
+    const href = body?._links?.next?.href;
+    const next = href ? (new URL(href).searchParams.get('from') ?? undefined) : undefined;
+    return { transactions, next };
+  }
+
   /** Lädt das PDF einer Rechnung herunter. */
   async downloadPdf(invoice: MollieInvoice): Promise<Uint8Array> {
     if (!invoice.pdfUrl) throw new Error('Mollie stellt für diese Rechnung kein PDF bereit.');
@@ -202,6 +230,30 @@ function servicePeriod(data: InvoiceData): string {
   const [year, month] = data.issuedAt.split('-').map(Number);
   const d = new Date(Date.UTC(year!, month! - 2, 1));
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+/**
+ * Saldo-Transaktion von Mollie (alle Typen, z.B. "payment", "refund",
+ * "chargeback", "outgoing-transfer"). Gespeichert wird der vollständige
+ * Datensatz ohne `_links`, damit spätere Funktionen auch weitere Felder
+ * nutzen können.
+ */
+export interface MollieBalanceTransaction {
+  id: string;
+  type: string;
+  createdAt: string;
+  resultAmount: MollieAmount;
+  initialAmount: MollieAmount;
+  deductions?: MollieAmount | null;
+  deductionDetails?: Record<string, MollieAmount | null | undefined> | null;
+  context?: Record<string, unknown> | null;
+  [key: string]: unknown;
+}
+
+export interface MollieAmount {
+  currency: string;
+  /** Dezimalzahl als Text, z.B. "-10.25". */
+  value: string;
 }
 
 function checkResponse(res: HttpResponse, permission = 'invoices.read'): void {

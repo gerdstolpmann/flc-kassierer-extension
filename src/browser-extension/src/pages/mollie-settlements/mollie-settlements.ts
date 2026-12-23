@@ -1,6 +1,7 @@
 import { EasyVereinClient, SELF_RECEIPT_RECEIVER } from '../../api/easyverein';
 import { MollieClient, type MollieSettlement } from '../../api/mollie';
 import { MOLLIE_BANK_ACCOUNT, MOLLIE_PROJECT, addBookings } from '../../shared/bookings';
+import { berlinDate } from '../../shared/dates';
 import { getLookups, missingBookingTargets } from '../../shared/easyverein-cache';
 import { loadSettings } from '../../shared/settings';
 import { byId, el } from '../../ui/dom';
@@ -188,11 +189,6 @@ function monthsAgo(months: number): string {
 /** Wie in der Mollie-Oberfläche, z.B. "25. November 2026 um 06:31". */
 function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleString('de-DE', { dateStyle: 'long', timeStyle: 'short', timeZone: TIME_ZONE });
-}
-
-/** Tag des Zeitpunkts in deutscher Zeit (YYYY-MM-DD). */
-function berlinDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-CA', { timeZone: TIME_ZONE });
 }
 
 function formatAmount(s: MollieSettlement): string {
