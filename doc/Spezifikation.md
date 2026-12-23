@@ -484,13 +484,16 @@ danach bestätigt (is_draft auf false); der Beleg ist dann nicht mehr
  - receiver: der Name des Bestellers. Falls unbekannt, "Anonymer Besteller".
    (pretix gibt den Namen als `invoice_to_company` (falls gesetzt) oder
    sonst in `invoice_to_name` zurück.)
- - ref_number: der String <kurzname>-<bestellnummer>
+ - ref_number: der String <KURZNAME>-<bestellnummer>, wobei der Kurzname der
+   Veranstaltung in Großbuchstaben umgewandelt wird (z.B. FF2026-AB12C)
  - total_price: der Absolutwert des Bruttobetrags
  - tax_rate: 0 (keine Steuerberechnung)
 
 Die Zeilen der Rechnung werden aus pretix übernommen. Hierzu wird
 "title" auf den festen String "Position" gesetzt, und die "description"
-auf die "description", die von pretix kommt. Der quantity ist auf 1
+auf die "description", die von pretix kommt. pretix trennt darin
+mehrzeilige Texte mit `<br />`-Tags; diese werden durch " | " ersetzt, da
+easyVerein sie nicht darstellen kann. Der quantity ist auf 1
 gesetzt. unit_price ist der Bruttobetrag der Zeile aus pretix; ist der
 Gesamtbetrag negativ (Korrektur), werden alle Zeilen mit umgekehrtem
 Vorzeichen übernommen. So summieren sich die Zeilen genau zu total_price,
