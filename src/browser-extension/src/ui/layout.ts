@@ -15,6 +15,7 @@ export interface PageLink {
 /** Alle Unterseiten. Neue Seiten hier und in vite.config.ts eintragen. */
 export const PAGES: readonly PageLink[] = [
   { id: 'index', title: 'Start', path: 'pages/index.html' },
+  { id: 'bookings', title: 'Buchungen', path: 'pages/bookings/index.html' },
   { id: 'email-invoices', title: 'E-Mail-Rechnungen hochladen', path: 'pages/email-invoices/index.html' },
   { id: 'mollie-invoices', title: 'Mollie-Rechnungen holen', path: 'pages/mollie-invoices/index.html' },
   { id: 'mollie-settlements', title: 'Mollie-Auszahlungsberichte holen', path: 'pages/mollie-settlements/index.html' },

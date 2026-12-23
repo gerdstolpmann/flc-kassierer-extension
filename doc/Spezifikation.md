@@ -48,7 +48,9 @@ eine gemeinsame CSS-Datei gestaltet werden.
 
 # Unterseite "Buchungen"
 
-Für diese Unterseite ist kein weiteres Token notwendig.
+Diese Unterseite benötigt das easyVerein-Token (für Bankkonten,
+Buchungskonten und Abteilungen/Projekte). Wenn es nicht vorhanden ist, wird
+sofort ein Fehler angezeigt.
 
 Diese Seite dient dazu, Buchungsdaten vorzubereiten und als CSV-Datei
 bereitzustellen. Die weiteren Unterseiten befüllen die Buchungen soweit
@@ -58,6 +60,13 @@ so dass man diese händisch nach easyVerein hochladen kann.
 Die Buchungstabelle wird auf dieser Unterseite angezeigt. Der Tabelleninhalt
 kann geändert werden. Es können Zeilen gelöscht werden. Es können aber keine
 neuen Zeilen hinzukommen - dies ist nur über die anderen Unterseiten möglich.
+Ein Button "Alle löschen" leert die Tabelle nach einer Rückfrage.
+
+Die Buchungstabelle wird im Speicher der Browser-Erweiterung
+(chrome.storage.local) abgelegt und behält ihren Inhalt bis zum nächsten
+Aufruf, auch über einen Neustart des Browsers hinweg. Jede Änderung wird
+sofort gespeichert. Kommen Buchungen hinzu, während die Seite offen ist,
+erscheinen sie sofort.
 
 Die Spalten sind wie folgt:
  - Datum
@@ -67,10 +76,10 @@ Die Spalten sind wie folgt:
  - Sphäre
  - Betrag
  - Transaktionsnummer
- - Verwensdungszweck
+ - Verwendungszweck
  - Zahler/Empfänger
 
-Die möglichlichen Bankkonto-Namen können von easyVerein über die
+Die möglichen Bankkonto-Namen können von easyVerein über die
 bank-account-API bezogen werden (siehe API-Anmerkungen). Der Bankkonto-Name
 wird in der Tabelle als Dropdown angezeigt.
 
@@ -86,20 +95,37 @@ Abteilung/Projekt wird nur als Kurzname angezeigt. Die möglichen
 Abteilungen/Projekte können von easyVerein über die booking-project-API
 bezogen werden. Abteilung/Projekt wird in der Tabelle als Dropdown angezeigt.
 
-Spären gibt es nur zwei: "Ideeller Bereich" und "Wirtschaftlicher
+Sphären gibt es nur zwei: "Ideeller Bereich" und "Wirtschaftlicher
 Geschäftsbetrieb". Diese sollen als Dropdown mit Label "Ideell" und
 "Geschäft" angezeigt werden.
 
+Der Betrag wird mit Vorzeichen eingetragen: Einnahmen positiv, Ausgaben
+negativ. Die Unterseiten, die Buchungen hinzufügen, legen das Vorzeichen
+fest.
+
 Nachdem auf "LOS" geklickt wird:
+
+Zuerst werden alle Zeilen geprüft. Fehlt in einer Zeile das Datum, das
+Bankkonto, ein existierendes Buchungskonto oder die Sphäre, ist der Betrag
+ungültig, oder gibt es Bankkonto bzw. Abteilung/Projekt nicht in easyVerein,
+wird abgebrochen und es werden die betroffenen Zeilen mit dem Fehler
+aufgelistet. Es wird keine CSV-Datei erzeugt.
 
 Der CSV-Export erfolgt pro Bankkonto-Name. Zum Beispiel wird für das
 Konto "Mollie" ein Export "Mollie.csv" erzeugt und zum Download angeboten.
 Für jedes in der Tabelle vorkommendes Bankkonto wird ein Download-Link
-angezeigt.
+angezeigt. Die Zeilen bleiben danach in der Tabelle stehen; sie werden
+nach dem Hochladen in easyVerein händisch gelöscht. Wird die Tabelle
+geändert, verschwinden die Download-Links, und LOS kann erneut ausgeführt
+werden.
 
 Die CSV-Dateien sollen folgendes Format haben:
  - als Feldtrenner wird das Semikolon verwendet
- - Zeilenende ist ein enfacher Linefeed, nicht CRLF
+ - Zeilenende ist ein einfacher Linefeed, nicht CRLF
+ - Zeichensatz UTF-8 ohne BOM
+ - Felder, die ein Semikolon, ein Anführungszeichen oder einen Zeilenumbruch
+   enthalten, werden in Anführungszeichen gesetzt; Anführungszeichen im Feld
+   werden verdoppelt
  - Die erste Zeile definiert die Spalten, die in den weiteren Zeilen befüllt werden
  - Die Spalten sind:
    * Datum
@@ -115,7 +141,8 @@ Die CSV-Dateien sollen folgendes Format haben:
  - Das Bankkonto erscheint nicht, da ja für jedes Bankkonto eine eigene
    CSV-Datei exportiert wird.
  - Datum im ISO-Format <jahr>-<monat>-<tag>
- - Betrag mit Komma also Dezimalseparator
+ - Betrag mit Komma als Dezimalseparator, zwei Nachkommastellen, ohne
+   Tausenderpunkte, z.B. -677,33
  - "IBAN des Gegenkontos": wird nicht befüllt (Leerstring)
  - "BIC des Gegenkontos": wird nicht befüllt (Leerstring)
  - Abteilung/Projekt: dies ist der Kurzname

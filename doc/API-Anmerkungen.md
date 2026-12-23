@@ -92,7 +92,7 @@ Pfad: /api/v3.0/billing-account
 Einfaches GET mit Query-Parametern:
  - "skr": Name des Kontenrahmens, z.B. "skr=42"
  - "number_gte": minimale Nummer des Buchungskontos, z.B. "number_gte=42000"
- - "number_lte": maximale Nummer des Buchungskontos, z.B. "number_gte=42999"
+ - "number_lte": maximale Nummer des Buchungskontos, z.B. "number_lte=42999"
 
 Beispiel-Antwort:
 ```
@@ -119,6 +119,10 @@ Beispiel-Antwort:
   "current": 1
 }
 ```
+
+Die Seite "Buchungen" holt alle SKR-42-Konten mit
+`skr=42&number_gte=10000&number_lte=99999&limit=100` und folgt dem Link
+`next` bis zur letzten Seite.
 
 ### `booking-project`-Endpunkt
 
