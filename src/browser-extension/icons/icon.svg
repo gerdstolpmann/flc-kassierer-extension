@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Hintergrund in der Farbe der Kopfzeile -->
+  <rect x="4" y="4" width="120" height="120" rx="26" fill="#1d2330"/>
+  <!-- Münzstapel -->
+  <ellipse cx="64" cy="98" rx="38" ry="11" fill="#174ea6"/>
+  <rect x="26" y="84" width="76" height="14" fill="#174ea6"/>
+  <ellipse cx="64" cy="84" rx="38" ry="11" fill="#1f6feb"/>
+  <!-- Münze mit Euro-Zeichen -->
+  <circle cx="64" cy="54" r="38" fill="#1f6feb" stroke="#1d2330" stroke-width="4"/>
+  <circle cx="64" cy="54" r="30" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="3"/>
+  <path d="M80 37.5 A20 20 0 1 0 80 70.5" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round"/>
+  <path d="M42 48 H70 M42 60 H66" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round"/>
+</svg>

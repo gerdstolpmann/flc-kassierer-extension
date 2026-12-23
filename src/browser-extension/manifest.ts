@@ -9,13 +9,17 @@ import { HOST_PERMISSIONS, OPTIONAL_HOST_PERMISSIONS } from './src/shared/hosts.
 
 export type Target = 'chrome' | 'firefox';
 
+/** Icons aus src/public/icons (erzeugt aus icons/icon.svg, siehe scripts/render-icons.cjs). */
+const ICONS = Object.fromEntries([16, 32, 48, 128].map((size) => [String(size), `icons/icon-${size}.png`]));
+
 export function buildManifest(target: Target): Record<string, unknown> {
   const manifest: Record<string, unknown> = {
     manifest_version: 3,
     name: 'FLC-Kassierer',
     version: pkg.version,
     description: pkg.description,
-    action: { default_title: 'FLC-Kassierer öffnen' },
+    icons: ICONS,
+    action: { default_title: 'FLC-Kassierer öffnen', default_icon: ICONS },
     options_ui: { page: 'pages/settings/index.html', open_in_tab: true },
     permissions: ['storage'],
     host_permissions: HOST_PERMISSIONS,

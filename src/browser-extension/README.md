@@ -95,8 +95,11 @@ Voraussetzungen für das Signieren:
 
 ```
 manifest.ts               erzeugt manifest.json je Ziel (chrome/firefox)
+icons/icon.svg            Vorlage des Icons
+scripts/render-icons.cjs  rendert die Icon-PNGs (node scripts/render-icons.cjs, braucht Playwright)
 vite.config.ts            Build: Seiten + Background-Worker
 src/
+  public/icons/           Icons der Erweiterung (16, 32, 48, 128 px)
   background/worker.ts    Background-Worker: führt alle Web-Requests aus
   shared/
     hosts.ts              Liste der erlaubten Web-Dienste (→ host_permissions)
