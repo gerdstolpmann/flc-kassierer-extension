@@ -9,9 +9,16 @@
 
 const STORAGE_KEY = 'bookings';
 
+/** Bankkonto in easyVerein für das Guthaben bei Mollie. */
+export const MOLLIE_BANK_ACCOUNT = 'Mollie-Verrechnungskonto';
+
+/** Abteilung/Projekt (Kurzname) für die Mollie-Buchungen. */
+export const MOLLIE_PROJECT = 'AVV';
+
 /** Sphären nach SKR 42 mit dem Text für den CSV-Export. */
 export const SPHERES = {
   ideell: 'Ideeller Bereich',
+  vermoegen: 'Vermögensverwaltung',
   geschaeft: 'Wirtschaftlicher Geschäftsbetrieb',
 } as const;
 
@@ -20,6 +27,7 @@ export type Sphere = keyof typeof SPHERES;
 /** Kurzbezeichnung der Sphäre in der Tabelle. */
 export const SPHERE_LABELS: Record<Sphere, string> = {
   ideell: 'Ideell',
+  vermoegen: 'Vermögen',
   geschaeft: 'Geschäft',
 };
 

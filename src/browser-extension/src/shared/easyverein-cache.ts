@@ -42,3 +42,33 @@ export async function refreshLookups(client: EasyVereinClient): Promise<EasyVere
   await chrome.storage.local.set({ [STORAGE_KEY]: lookups });
   return lookups;
 }
+
+/** Liefert die Daten aus dem Cache; gibt es keinen, werden sie aus easyVerein geladen. */
+export async function getLookups(client: EasyVereinClient): Promise<EasyVereinLookups> {
+  return (await loadCachedLookups()) ?? (await refreshLookups(client));
+}
+
+/**
+ * Prüft, ob es die Bankkonten (Name) und Abteilungen/Projekte (Kurzname)
+ * gibt, auf die eine Seite Buchungen anlegt; liefert eine Fehlermeldung
+ * oder undefined.
+ */
+export function missingBookingTargets(
+  lookups: EasyVereinLookups,
+  required: { bankAccounts?: string[]; projects?: string[] },
+): string | undefined {
+  const missing = [
+    ...(required.bankAccounts ?? [])
+      .filter((name) => !lookups.bankAccounts.some((a) => a.name === name))
+      .map((name) => `das Bankkonto „${name}“`),
+    ...(required.projects ?? [])
+      .filter((short) => !lookups.projects.some((p) => p.short === short))
+      .map((short) => `die Abteilung bzw. das Projekt „${short}“`),
+  ];
+  if (missing.length === 0) return undefined;
+  const when = new Date(lookups.fetchedAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
+  return (
+    `In easyVerein fehlt ${missing.join(' und ')} (Stand der Konten und Projekte: ${when}). ` +
+    'Wurde es inzwischen angelegt, bitte auf der Seite „Buchungen“ den Cache aktualisieren.'
+  );
+}

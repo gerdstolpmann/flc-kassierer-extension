@@ -253,7 +253,7 @@ function renderRow(booking: Booking, lookups: Lookups): Row {
 
   const bank = select(
     booking.bankAccount,
-    lookups.bankAccounts.map((a) => ({ value: a.name, label: a.name })),
+    lookups.bankAccounts.map((a) => ({ value: a.name, label: a.name, title: a.name })),
   );
   bank.addEventListener('change', () => save({ bankAccount: bank.value }));
 
