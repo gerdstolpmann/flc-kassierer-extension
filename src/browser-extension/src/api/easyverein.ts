@@ -96,16 +96,26 @@ export class EasyVereinClient {
     return id;
   }
 
+  /** Prüft, welche der Rechnungsnummern (inv_number) in easyVerein bereits vorkommen. */
+  async existingInvoiceNumbers(numbers: string[]): Promise<Set<string>> {
+    return this.existingValues('inv_number', numbers);
+  }
+
+  /** Prüft, welche der Referenznummern (ref_number) in easyVerein bereits vorkommen. */
+  async existingRefNumbers(numbers: string[]): Promise<Set<string>> {
+    return this.existingValues('ref_number', numbers);
+  }
+
   /**
-   * Prüft, welche der Rechnungsnummern in easyVerein bereits vorkommen.
-   * Gefiltert wird serverseitig nach inv_number; das Ergebnis wird zusätzlich
+   * Prüft, welche Werte des Felds `field` in easyVerein bereits vorkommen.
+   * Gefiltert wird serverseitig nach dem Feld; das Ergebnis wird zusätzlich
    * verglichen, damit ein nicht unterstützter Filter keine Treffer vortäuscht.
    */
-  async existingInvoiceNumbers(numbers: string[]): Promise<Set<string>> {
+  private async existingValues(field: 'inv_number' | 'ref_number', values: string[]): Promise<Set<string>> {
     const found = new Set<string>();
-    for (const number of numbers) {
+    for (const value of values) {
       const res = await request({
-        url: `${BASE_URL}/invoice?inv_number=${encodeURIComponent(number)}&limit=100`,
+        url: `${BASE_URL}/invoice?${field}=${encodeURIComponent(value)}&limit=100`,
         headers: this.headers(),
       });
       const body = res.body as { results?: unknown } | unknown[] | null;
@@ -113,7 +123,7 @@ export class EasyVereinClient {
       if (!Array.isArray(list)) {
         throw new Error(`Unerwartete Antwort von easyVerein: ${JSON.stringify(res.body).slice(0, 300)}`);
       }
-      if (list.some((inv) => invoiceNumberOf(inv) === number)) found.add(number);
+      if (list.some((inv) => fieldOf(inv, field) === value)) found.add(value);
     }
     return found;
   }
@@ -148,10 +158,12 @@ export class EasyVereinClient {
   }
 }
 
-function invoiceNumberOf(invoice: unknown): unknown {
+const CAMEL_CASE = { inv_number: 'invNumber', ref_number: 'refNumber' } as const;
+
+function fieldOf(invoice: unknown, field: keyof typeof CAMEL_CASE): unknown {
   if (typeof invoice !== 'object' || invoice === null) return undefined;
   const inv = invoice as Record<string, unknown>;
-  return inv.inv_number ?? inv.invNumber;
+  return inv[field] ?? inv[CAMEL_CASE[field]];
 }
 
 /**

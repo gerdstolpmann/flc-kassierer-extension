@@ -72,6 +72,22 @@ Feldnamen abgeglichen mit dem offiziellen Node-SDK
    Host-Berechtigung. Der Link enthält einen Hash und wird ohne Token
    abgerufen.
 
+### Auszahlungen (Settlements-API)
+
+ - `GET https://api.mollie.com/v2/settlements?limit=250`, neueste zuerst,
+   Seiten wie bei den Rechnungen (`_embedded.settlements`,
+   `_links.next.href`). Berechtigung `settlements.read` des
+   Organisations-Tokens.
+ - Felder: `id` ("stl_…"), `reference` (z.B. "19598148.2612.04"; der erste
+   Teil ist die Organisationsnummer), `status` (open, pending, paidout,
+   failed), `createdAt`, `settledAt` (ISO 8601 mit Uhrzeit; `null` bei
+   offenen und anstehenden Auszahlungen), `amount`
+   (`{"value": "677.33", "currency": "EUR"}`), `periods` (Aufstellung pro
+   Monat), `_links.invoice`.
+ - Einen Link auf ein PDF gibt es nicht. Die Seite in der Mollie-Oberfläche
+   ist `https://my.mollie.com/dashboard/org_<organisationsnummer>/reports/settlements/<id>`.
+ - Quelle: Node-SDK, src/data/settlements/data.ts.
+
 ## easyVerein: Rechnung mit Betrag anlegen
 
 easyVerein zeigt als Betrag einer Rechnung die Summe ihrer Positionen an. Eine
@@ -82,9 +98,12 @@ Betrag werden daher zusammen mit einer Position angelegt:
 mit der Rechnung). tax_rate und gross müssen bei Rechnung und Positionen
 übereinstimmen. Quelle: python-easyverein (`create_with_items`).
 
-## easyVerein: Rechnungsnummer suchen
+## easyVerein: Rechnungs- oder Referenznummer suchen
 
 Ob eine Rechnungsnummer schon vorkommt, wird mit
-`GET /api/v3.0/invoice?inv_number=<nummer>` geprüft. Da die API unbekannte
+`GET /api/v3.0/invoice?inv_number=<nummer>` geprüft, eine Referenznummer
+(Mollie-Auszahlungen) mit `GET /api/v3.0/invoice?ref_number=<nummer>`. Da die API unbekannte
 Filter stillschweigend ignoriert, vergleicht die Erweiterung die Nummern der
-gelieferten Rechnungen zusätzlich selbst.
+gelieferten Rechnungen zusätzlich selbst. Dass easyVerein den Filter
+`ref_number` unterstützt, ist nicht geprüft; ohne Filter fände der Abgleich
+nur Treffer auf der ersten Seite (100 Rechnungen).
