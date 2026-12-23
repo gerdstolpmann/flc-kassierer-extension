@@ -198,6 +198,11 @@ Diese Unterseite benötigt sowohl das Mollie-Token als auch das
 easyVerein-Token. Wenn eines nicht vorhanden ist, wird sofort
 ein Fehler angezeigt.
 
+Desweiteren muss es das Bankkonto "Mollie-Verrechnungskonto" in easyVerein
+bzw. den gecachten Buchungsdaten geben. Wenn nicht, wird eine Fehlermeldung
+ausgegeben. Falls es das Projekt AVV nicht gibt, wird gleichfalls sofort
+mit Fehler abgebrochen.
+
 Wie in den anderen Unterseiten wird zunächst ein Auftrag spezifiziert,
 und nach dem Drücken des "LOS"-Buttons wird dieser ausgeführt.
 
@@ -265,6 +270,10 @@ Diese Zusatzfunktion wird durch eine Checkbox aktiviert, die direkt
 vor dem "LOS"-Button platziert ist. Wenn aktiviert, passiert folgendes
 zusätzlich nach dem Hochladen jeder Mollie-Rechnung:
 
+Es wird geprüft, ob in easyVerein (bzw. den gecachten Daten) das
+Bankkonto "Verrechnung Umsatzsteuer" existiert. Wenn nicht, wird eine
+Fehlermeldung angezeigt und abgebrochen.
+
 Es wird ein Eigenbeleg in easyVerein als Entwurf angelegt.
 
  - date: Das Datum der Rechnung
@@ -289,11 +298,39 @@ ausgewiesenen Betrags" als title und dem Rechenweg als description, z.B.
 Belegs, Steuersatz 0, gross true). Wie bei den Mollie-Rechnungen wird der Beleg
 zusammen mit der Zeile über invoice/create-invoice angelegt.
 
+## Buchungszeilen
+
+Für jede Mollie-Rechnung wird eine neue Buchungszeile angelegt:
+ - Bankkonto: "Mollie-Verrechnungskonto"
+ - Buchungskonto: 68551
+ - Abteilung/Projekt: AVV
+ - Sphäre: Ideeller Bereich
+ - Transaktionsnummer: leer lassen
+ - Verwendungszweck: die abgeleitete Rechnungsnummer
+ - Zahler/Empfänger: "Mollie B.V."
+ - Betrag: der Bruttobetrag der Rechnung mit negativem Vorzeichen
+
+Falls die Zusatzfunktion für die Umsatzsteuer aktiviert ist, wird
+eine zweite Zeile angelegt:
+ - Bankkonto: "Verrechnung Umsatzsteuer"
+ - Buchungskonto: 38162
+ - Abteilung/Projekt: AVV
+ - Sphäre: Ideeller Bereich
+ - Transaktionsnummer: leer lassen
+ - Verwendungszweck: die abgeleitete Rechnungsnummer mit Suffix "-TAX"
+ - Zahler/Empfänger: "FLC Frankfurter Leder Club e.V."
+ - Betrag: der Betrag des Umsatzsteuerbeleges mit positivem Vorzeichen
+
 # Unterseite "Mollie-Auszahlungsberichte holen"
 
 Diese Unterseite benötigt sowohl das Mollie-Token als auch das
 easyVerein-Token. Wenn eines nicht vorhanden ist, wird sofort
 ein Fehler angezeigt.
+
+Desweiteren muss es das Bankkonto "Mollie-Verrechnungskonto" in easyVerein
+bzw. den gecachten Buchungsdaten geben. Wenn nicht, wird eine Fehlermeldung
+ausgegeben. Falls es das Projekt AVV nicht gibt, wird gleichfalls sofort
+mit Fehler abgebrochen.
 
 Wie in den anderen Unterseiten wird zunächst ein Auftrag spezifiziert,
 und nach dem Drücken des "LOS"-Buttons wird dieser ausgeführt.
@@ -358,3 +395,15 @@ Auszahlung und einer Einnahme dar. Erster Buchungsschritt: Mollie-Konto an
 Geldtransit; zweiter Buchungsschritt: Geldtransit an Girokonto. Diese
 Unterseite legt nur den Beleg für den ersten Buchungsschritt an. Der zweite
 wird händisch in easyVerein erfasst.
+
+## Buchungszeilen
+
+Für jeden Auszahlungsbeleg wird eine neue Buchungszeile angelegt:
+ - Bankkonto: "Mollie-Verrechnungskonto"
+ - Buchungskonto: 13721
+ - Abteilung/Projekt: AVV
+ - Sphäre: Vermögensverwaltung
+ - Transaktionsnummer: Die Settlement-ID (stl_...)
+ - Verwendungszweck: "Auszahlung " und dann die Nummer des Auszahlungsberichts
+ - Zahler/Empfänger: "FLC Frankfurter Leder Club e.V."
+ - Betrag: der Betrag der Auszahlung mit negativem Vorzeichen
