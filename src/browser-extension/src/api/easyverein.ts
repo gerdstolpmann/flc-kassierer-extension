@@ -7,7 +7,8 @@
  * geprüft. Das Formularfeld "path" für das Belegbild stammt aus der
  * Python-Bibliothek python-easyverein.
  */
-import { request } from '../shared/http';
+import { HttpError, request } from '../shared/http';
+import type { HttpResponse } from '../shared/messages';
 
 const BASE_URL = 'https://easyverein.com/api/v3.0';
 
@@ -173,7 +174,7 @@ export class EasyVereinClient {
   private async existingValues(field: 'inv_number' | 'ref_number', values: string[]): Promise<Set<string>> {
     const found = new Set<string>();
     for (const value of values) {
-      const res = await request({
+      const res = await requestWithRetry({
         url: `${BASE_URL}/invoice?${field}=${encodeURIComponent(value)}&limit=100`,
         headers: this.headers(),
       });
@@ -209,11 +210,43 @@ export class EasyVereinClient {
     });
   }
 
+  /**
+   * Bestätigt einen Entwurf (is_draft → false). easyVerein verlangt, dass
+   * Belege als Entwurf angelegt werden; danach sind sie nicht mehr änderbar.
+   */
+  async finalizeInvoice(invoiceId: number): Promise<void> {
+    await request({
+      url: `${BASE_URL}/invoice/${invoiceId}`,
+      method: 'PATCH',
+      headers: this.headers({ 'Content-Type': 'application/json' }),
+      body: { kind: 'json', value: { is_draft: false } },
+    });
+  }
+
   /** Rechnungsentwurf anlegen und PDF anhängen. Gibt die Rechnungs-ID zurück. */
   async uploadExpenseDraft(draft: ExpenseDraft, filename: string, pdf: Uint8Array): Promise<number> {
     const id = await this.createExpenseDraft(draft);
     await this.uploadInvoiceFile(id, filename, pdf);
     return id;
+  }
+}
+
+/**
+ * Wie `request()`, wartet aber bei HTTP 429 (Rate-Limit von easyVerein) und
+ * versucht es erneut.
+ */
+async function requestWithRetry(req: Parameters<typeof request>[0]): Promise<HttpResponse> {
+  for (let attempt = 0; ; attempt++) {
+    const res = await request(req, { allowErrorStatus: true });
+    if (res.status === 429 && attempt < 10) {
+      const seconds = Number(res.headers['retry-after']);
+      await new Promise((r) => setTimeout(r, Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds, 60) * 1000 : 3000));
+      continue;
+    }
+    if (!res.ok) {
+      throw new HttpError(`GET ${req.url} fehlgeschlagen: HTTP ${res.status} ${res.statusText}`, res);
+    }
+    return res;
   }
 }
 

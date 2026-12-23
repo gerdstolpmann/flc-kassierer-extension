@@ -420,3 +420,84 @@ in der Buchungstabelle (Unterseite "Buchungen") angelegt:
  - Verwendungszweck: "Auszahlung " und dann die Nummer des Auszahlungsberichts
  - Zahler/Empfänger: "FLC Frankfurter Leder Club e.V."
  - Betrag: der Betrag der Auszahlung mit negativem Vorzeichen
+
+# Unterseite "Tickets holen"
+
+Diese Unterseite benötigt sowohl das pretix-Token als auch das
+easyVerein-Token. Wenn eines nicht vorhanden ist, wird sofort
+ein Fehler angezeigt.
+
+Hier geht es darum, die PDF-Rechnungen zu Tickets aus der
+pretix-Installation bei https://tickets.flc-cloud.de abzuholen und
+nach easyVerein zu transferieren.
+
+Der Auftrag wird wie folgt angegeben: Der Benutzer wird aufgefordert,
+einen Veranstaltungs-Kurznamen und ein Startdatum einzugeben, und dann
+einen Button "NACHSEHEN" zu klicken. Das Startdatum ist mit dem 1. Januar
+des laufenden Jahres vorbelegt. Gibt es die Veranstaltung in pretix nicht,
+wird eine Fehlermeldung angezeigt.
+
+Nachdem auf NACHSEHEN geklickt worden ist, werden die Rechnungen zu
+den Tickets gesucht, die zu der Veranstaltung passen und ein
+Rechnungsdatum haben, das an oder nach dem Startdatum liegt. Außerdem
+wird geprüft, ob die Rechnung schon nach easyVerein hochgeladen worden
+ist (Suche nach der Rechnungsnummer in inv_number). Da pretix nicht nach
+Datum filtern kann, werden die Rechnungen nach Datum absteigend geholt; das
+Holen endet, sobald Rechnungen vor dem Startdatum kommen. Diese Rechnungen
+werden in einer Tabelle angezeigt. Die Spalten sind:
+ - Rechnungsnummer (T-...)
+ - Rechnungsdatum
+ - Bestellnummer (in pretix `order` genannt)
+ - Art: "Rechnung" oder "Rechnungskorrektur"
+ - Brutto-Betrag (Summe der Rechnungszeilen; bei Korrekturen negativ)
+ - Status: "✓ hochgeladen", wenn die Rechnung schon in easyVerein ist
+
+Wie in den anderen Tabellen kann man die Rechnungen mit einer Checkbox
+auswählen. Da diese Tabelle groß werden kann, gibt es zusätzlich die
+Möglichkeit, alle noch nicht hochgeladenen Rechnungen auszuwählen, sowie die
+Möglichkeit, die Auswahl zurückzusetzen.
+
+Unter der Tabelle ist eine Checkbox: "Rechnungen als Entwurf hochladen."
+Sie ist vorbelegt.
+
+Nun erscheint auch der Button "LOS". Wenn geklickt, werden die ausgewählten
+Rechnungen nach easyVerein hochgeladen, jeweils mit dem PDF der Rechnung aus
+pretix. (Ist das PDF in pretix noch nicht erzeugt, antwortet pretix mit
+HTTP 409; dann wird nach kurzer Wartezeit erneut angefragt.)
+
+easyVerein verlangt, dass ein Beleg zuerst als Entwurf angelegt wird. Daher
+wird jede Rechnung als Entwurf angelegt und das PDF angehängt. Ist die
+Checkbox "Rechnungen als Entwurf hochladen" nicht gesetzt, wird der Entwurf
+danach bestätigt (is_draft auf false); der Beleg ist dann nicht mehr
+änderbar. Die Felder werden wie folgt gesetzt:
+
+ - date: Das Datum der Rechnung
+ - description: Falls es eine Korrektur ist: "Korrektur der Rechnung
+   <T-nummer> zur Bestellung <bestellnummer> im FLC-Ticket-Shop" (mit der
+   Nummer der korrigierten Rechnung aus `refers`), und ansonsten
+   "Bestellung <bestellnummer> im FLC-Ticket-Shop".
+ - gross: true
+ - inv_number: Rechnungsnummer (T-...)
+ - is_draft: zunächst immer true (siehe oben)
+ - is_receipt: true
+ - kind: falls der Gesamtbetrag positiv oder 0: "revenue", sonst "expense"
+ - receiver: der Name des Bestellers. Falls unbekannt, "Anonymer Besteller".
+   (pretix gibt den Namen als `invoice_to_company` (falls gesetzt) oder
+   sonst in `invoice_to_name` zurück.)
+ - ref_number: der String <kurzname>-<bestellnummer>
+ - total_price: der Absolutwert des Bruttobetrags
+ - tax_rate: 0 (keine Steuerberechnung)
+
+Die Zeilen der Rechnung werden aus pretix übernommen. Hierzu wird
+"title" auf den festen String "Position" gesetzt, und die "description"
+auf die "description", die von pretix kommt. Der quantity ist auf 1
+gesetzt. unit_price ist der Bruttobetrag der Zeile aus pretix; ist der
+Gesamtbetrag negativ (Korrektur), werden alle Zeilen mit umgekehrtem
+Vorzeichen übernommen. So summieren sich die Zeilen genau zu total_price,
+auch wenn eine Rechnung positive und negative Zeilen hat (z.B. Ticket und
+Rabatt). tax_rate ist 0 und gross true, wie bei der Rechnung. Steuern
+können unberücksichtigt bleiben.
+
+Buchungszeilen für die Buchungstabelle legt diese Unterseite (noch) nicht an;
+dafür ist ein Abgleich mit den Daten von Mollie vorgesehen, der in einer
+späteren Erweiterung spezifiziert wird.

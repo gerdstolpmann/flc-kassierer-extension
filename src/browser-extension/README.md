@@ -108,6 +108,7 @@ src/
   api/
     easyverein.ts         easyVerein-Client (Rechnungsentwürfe)
     mollie.ts             Mollie-Client (Rechnungen von Mollie)
+    pretix.ts             pretix-Client (Ticket-Rechnungen)
     mail.ts               Zugriff auf das Postfach über den Dienst mail-bridge
   ui/
     common.css            gemeinsames Design aller Unterseiten
@@ -121,6 +122,7 @@ src/
     bookings/             Unterseite „Buchungen“
     mollie-invoices/      Unterseite „Mollie-Rechnungen holen“
     mollie-settlements/   Unterseite „Mollie-Auszahlungsberichte holen“
+    pretix-tickets/       Unterseite „Tickets holen“
 ```
 
 ### Web-Requests und CORS

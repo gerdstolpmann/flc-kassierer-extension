@@ -44,6 +44,7 @@ export default defineConfig(({ mode }) => {
           bookings: resolve(root, 'pages/bookings/index.html'),
           'mollie-invoices': resolve(root, 'pages/mollie-invoices/index.html'),
           'mollie-settlements': resolve(root, 'pages/mollie-settlements/index.html'),
+          'pretix-tickets': resolve(root, 'pages/pretix-tickets/index.html'),
           background: resolve(root, 'background/worker.ts'),
         },
         output: {
