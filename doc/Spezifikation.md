@@ -176,3 +176,60 @@ ausgewiesenen Betrags" als title und dem Rechenweg als description, z.B.
 "19% von €19,11 in der Mollie-Rechnung" (Menge 1, Einzelpreis = Betrag des
 Belegs, Steuersatz 0, gross true). Wie bei den Mollie-Rechnungen wird der Beleg
 zusammen mit der Zeile über invoice/create-invoice angelegt.
+
+# Unterseite "Mollie-Auszahlungsberichte holen"
+
+Diese Unterseite benötigt sowohl das Mollie-Token als auch das
+easyVerein-Token. Wenn eines nicht vorhanden ist, wird sofort
+ein Fehler angezeigt.
+
+Wie in den anderen Unterseiten wird zunächst ein Auftrag spezifiziert,
+und nach dem Drücken des "LOS"-Buttons wird dieser ausgeführt.
+
+Der Auftrag wird indirekt eingegeben. Zuerst muss festgestellt werden,
+welche Auszahlungsberichte vorhanden sind. Dazu wird ein Link angezeigt
+mit dem Titel "Auszahlungsberichte ansehen", mit dem href
+https://my.mollie.com/dashboard/org_19598148/reports/settlements .
+Sobald der Benutzer dem Link folgt und dieser in einem neuen Tab
+öffnet, beobachtet die Browser-Extension, welche Berichte auf
+der Seite verfügbar sind. Dies soll dorch HTML-Scraping geschehen.
+[Ein Beispiel für das angezeigte HTML](specdata/Mollie-Auszahlungen.html).
+
+Die Browser-Extension gleicht, sobald alle Daten da sind, die
+verfügbaren Auszahlungsberichte mit den Berichten ab, die bereits
+nach easyVerein hochgeladen wurden. (Ggf. erst nach dem Klicken
+auf einen Button "LADEN", wenn es sich als problemtisch herausstellt,
+den richtigen Zeitpunkt abzupassen.)
+
+Danach wird in der Extension angezeigt, welche Berichte ladbar sind.
+Eine Tabelle wird angezeigt, bei der für jeden Bericht angezeigt wird:
+
+ - Die Nummer, z.B. 19598148.2612.04. Die Nummer soll anklickbar sein
+   und in einem neuen Tab zu derselben Seite führen, die auch in Mollie
+   angezeigt wird, wenn man auf die Tabellenzeile klickt, z.B. Link
+   https://my.mollie.com/dashboard/org_19598148/reports/settlements/stl_wac7vk
+   für den Beleg 19598148.2612.04
+ - Datum (selbes Format wie in Mollie-Seite)
+ - Gesamtbetrag
+ - ob bereits in easyVerein vorhanden
+ 
+Pro Tabellenzeile gibt es eine Checkbox, die die Berichte auswählt.
+
+Nach dem Klick auf "LOS" sollen Belege in easyVerein angelegt werden,
+allerdings ohne ein PDF hochzuladen. Die Belege sollen diese Felder
+haben:
+
+ - date: Das Datum des Auszahlungsbelegs
+ - description: fest "Mollie-Auszahlung auf Girokonto"
+ - gross: true
+ - inv_number: nicht angeben
+ - ref_number: die Nummer des Auszahlungsreports, z.B. 19598148.2612.04
+ - is_draft: true
+ - is_receipt: true
+ - kind: "expense"
+ - receiver: "Mollie B.V."
+ - total_price: der Gesamtbetrag
+ - tax_rate: 0 (reine Auszahlung ohne Steuer)
+
+Es soll eine Zeile zu dem Beleg hinzugefügt werden. Der Titel ist
+"Auszahlung", und die description ist "Auszahlung auf das Girokonto".
