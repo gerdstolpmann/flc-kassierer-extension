@@ -498,28 +498,6 @@ auch wenn eine Rechnung positive und negative Zeilen hat (z.B. Ticket und
 Rabatt). tax_rate ist 0 und gross true, wie bei der Rechnung. Steuern
 können unberücksichtigt bleiben.
 
-## Buchungszeilen
-
-Für jede hochgeladene Rechnung wird eine Buchungszeile in der
-Buchungstabelle (Unterseite "Buchungen") angelegt, soweit möglich mit Daten
-aus pretix:
- - Datum: das Datum der Rechnung
- - Bankkonto: aus der Zahlungsart der Bestellung (pretix-API `orders`):
-   bestätigte Zahlungen (`state` "confirmed"), bei Korrekturen
-   abgeschlossene Erstattungen (`state` "done"). Ist die Zahlungsart Mollie
-   (`provider` beginnt mit "mollie"), wird "Mollie-Verrechnungskonto"
-   eingetragen; sonst bleibt das Bankkonto leer und wird auf der Seite
-   "Buchungen" ausgewählt.
- - Buchungskonto: leer (wird auf der Seite "Buchungen" eingetragen)
- - Abteilung/Projekt: das Projekt, dessen Kurzname dem Kurznamen der
-   Veranstaltung entspricht (ohne Beachtung von Groß-/Kleinschreibung);
-   gibt es keins, bleibt das Feld leer
- - Sphäre: leer (wird auf der Seite "Buchungen" ausgewählt)
- - Betrag: der Bruttobetrag mit Vorzeichen (Rechnung positiv, Korrektur
-   negativ)
- - Transaktionsnummer: die Rechnungsnummer (T-...)
- - Verwendungszweck: wie description des Belegs
- - Zahler/Empfänger: wie receiver des Belegs
-
-Für Rechnungen über 0 € (z.B. Freitickets) wird keine Buchungszeile
-angelegt.
+Buchungszeilen für die Buchungstabelle legt diese Unterseite (noch) nicht an;
+dafür ist ein Abgleich mit den Daten von Mollie vorgesehen, der in einer
+späteren Erweiterung spezifiziert wird.

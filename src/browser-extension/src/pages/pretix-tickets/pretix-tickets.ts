@@ -1,16 +1,13 @@
 import { EasyVereinClient } from '../../api/easyverein';
 import { PretixClient, toCents, type PretixInvoice } from '../../api/pretix';
-import { MOLLIE_BANK_ACCOUNT, addBookings } from '../../shared/bookings';
-import { getLookups } from '../../shared/easyverein-cache';
 import { loadSettings } from '../../shared/settings';
 import { byId, el } from '../../ui/dom';
 import { renderLayout } from '../../ui/layout';
 import { createTask } from '../../ui/task';
 
 /*
- * Holt die Rechnungen zu Tickets einer Veranstaltung aus pretix, lädt sie
- * mit PDF nach easyVerein hoch und übernimmt je eine Buchungszeile in die
- * Buchungstabelle.
+ * Holt die Rechnungen zu Tickets einer Veranstaltung aus pretix und lädt
+ * sie mit PDF nach easyVerein hoch.
  */
 
 renderLayout('pretix-tickets');
@@ -166,15 +163,12 @@ async function showInvoices(
     run: async (log) => {
       const selected = [...checkboxes].filter(([, cb]) => cb.checked).map(([inv]) => inv);
       if (selected.length === 0) throw new Error('Es ist keine Rechnung ausgewählt.');
-      // Abteilung/Projekt der Buchungszeilen: das mit dem Kurznamen der Veranstaltung, falls vorhanden.
-      const lookups = await getLookups(easyVerein);
-      const project = lookups.projects.find((p) => p.short.toLowerCase() === event.toLowerCase())?.short ?? '';
       let n = 0;
       for (const inv of selected) {
         n++;
         const label = `${inv.number} (${n}/${selected.length})`;
         try {
-          await uploadInvoice(inv, event, project, asDraft.checked, pretix, easyVerein, (m) => log.info(`${label}: ${m}`));
+          await uploadInvoice(inv, event, asDraft.checked, pretix, easyVerein, (m) => log.info(`${label}: ${m}`));
         } catch (err) {
           throw new Error(`${label}: ${errorText(err)}`);
         }
@@ -189,7 +183,6 @@ async function showInvoices(
 async function uploadInvoice(
   inv: PretixInvoice,
   event: string,
-  project: string,
   asDraft: boolean,
   pretix: PretixClient,
   easyVerein: EasyVereinClient,
@@ -242,45 +235,6 @@ async function uploadInvoice(
     await easyVerein.finalizeInvoice(id);
     info(`als Beleg ${id} angelegt und bestätigt.`);
   }
-
-  if (inv.totalCents === 0) {
-    info('Betrag 0 €: keine Buchungszeile.');
-    return;
-  }
-  const bankAccount = await bankAccountFor(inv, event, pretix);
-  await addBookings([
-    {
-      date: inv.date,
-      bankAccount,
-      billingAccount: '',
-      project,
-      sphere: '',
-      amount: inv.totalCents / 100,
-      transactionNumber: inv.number,
-      purpose: description,
-      counterparty: receiver,
-    },
-  ]);
-  info(`Buchungszeile in die Buchungstabelle übernommen${bankAccount ? '' : ' (Bankkonto bitte auf der Seite „Buchungen“ ergänzen)'}.`);
-}
-
-/**
- * Bankkonto der Buchungszeile aus der Zahlungsart der Bestellung (bei
- * Korrekturen: der Erstattung). Bekannt ist nur Mollie; sonst bleibt das
- * Bankkonto leer und wird auf der Seite „Buchungen“ ausgewählt.
- */
-async function bankAccountFor(inv: PretixInvoice, event: string, pretix: PretixClient): Promise<string> {
-  try {
-    const { payments, refunds } = await pretix.orderPayments(event, inv.order);
-    const done = inv.isCancellation
-      ? refunds.filter((r) => r.state === 'done')
-      : payments.filter((p) => p.state === 'confirmed');
-    const providers = new Set(done.map((p) => p.provider));
-    if (providers.size === 1 && [...providers][0].startsWith('mollie')) return MOLLIE_BANK_ACCOUNT;
-  } catch {
-    // Ohne Zahlungsart bleibt das Bankkonto leer.
-  }
-  return '';
 }
 
 function formatDate(iso: string): string {

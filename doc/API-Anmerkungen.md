@@ -267,14 +267,6 @@ nach Datum absteigend sortiert werden. Weitere Felder: `date`
 erzeugt, antwortet pretix mit HTTP 409; dann nach einigen Sekunden erneut
 anfragen. Bei HTTP 429 (Rate-Limit) ebenfalls warten.
 
-### Endpunkt `orders`
-
-`GET /api/v1/organizers/(organizer)/events/(event)/orders/(code)/` liefert
-eine Bestellung mit `payments` (Zahlungen) und `refunds` (Erstattungen).
-Beide haben `provider` (Zahlungsart, z.B. "banktransfer" oder
-"mollie_creditcard") und `state` ("confirmed" bzw. "done" für
-abgeschlossene Vorgänge).
-
 Quelle: pretix-Dokumentation im Repository
 https://github.com/pretix/pretix (doc/api/resources/invoices.rst,
-orders.rst, doc/api/fundamentals.rst).
+doc/api/fundamentals.rst).

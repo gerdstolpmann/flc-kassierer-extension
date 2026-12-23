@@ -51,13 +51,6 @@ interface InvoiceData {
   lines?: { description?: string; gross_value?: string }[];
 }
 
-export interface PretixPayment {
-  /** Zahlungsart, z.B. "banktransfer", "mollie_creditcard". */
-  provider: string;
-  state: string;
-  amount: string;
-}
-
 export class PretixClient {
   constructor(private readonly token: string) {}
 
@@ -137,12 +130,6 @@ export class PretixClient {
     return pdf;
   }
 
-  /** Zahlungen (bzw. bei `refunds` Erstattungen) einer Bestellung. */
-  async orderPayments(event: string, code: string): Promise<{ payments: PretixPayment[]; refunds: PretixPayment[] }> {
-    const res = await this.get(`${this.eventUrl(event)}/orders/${encodeURIComponent(code)}/`);
-    const body = res.body as { payments?: PretixPayment[]; refunds?: PretixPayment[] } | null;
-    return { payments: body?.payments ?? [], refunds: body?.refunds ?? [] };
-  }
 }
 
 function toInvoice(data: InvoiceData): PretixInvoice {
