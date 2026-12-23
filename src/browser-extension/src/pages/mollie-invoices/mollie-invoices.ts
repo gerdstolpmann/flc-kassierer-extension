@@ -17,6 +17,12 @@ const MAX_AGE_MONTHS = 6;
 /** Bankkonto in easyVerein für die Umsatzsteuer nach §13b UStG. */
 const VAT_BANK_ACCOUNT = 'Verrechnung Umsatzsteuer';
 
+/** Buchungskonto (SKR 42) für die Mollie-Gebühren: „Nebenkonto Geldverkehr Mollie“. */
+const MOLLIE_FEES_BILLING_ACCOUNT = '68551';
+
+/** Buchungskonto (SKR 42) für die Umsatzsteuer nach §13b UStG. */
+const VAT_BILLING_ACCOUNT = '38162';
+
 /** Steuersatz für die Umsatzsteuer nach §13b UStG (Prozent). */
 const VAT_RATE_PERCENT = 19;
 
@@ -174,7 +180,7 @@ async function main(): Promise<void> {
             {
               date: inv.issuedAt,
               bankAccount: MOLLIE_BANK_ACCOUNT,
-              billingAccount: '68551',
+              billingAccount: MOLLIE_FEES_BILLING_ACCOUNT,
               project: MOLLIE_PROJECT,
               sphere: 'ideell',
               amount: -amount,
@@ -218,7 +224,7 @@ async function main(): Promise<void> {
             bookings.push({
               date: inv.issuedAt,
               bankAccount: VAT_BANK_ACCOUNT,
-              billingAccount: '38162',
+              billingAccount: VAT_BILLING_ACCOUNT,
               project: MOLLIE_PROJECT,
               sphere: 'ideell',
               amount: vat,

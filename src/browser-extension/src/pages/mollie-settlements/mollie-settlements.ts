@@ -23,6 +23,9 @@ const MAX_AGE_MONTHS = 6;
 
 const TIME_ZONE = 'Europe/Berlin';
 
+/** Buchungskonto (SKR 42) für die Auszahlungen vom Mollie-Verrechnungskonto. */
+const SETTLEMENT_BILLING_ACCOUNT = '13721';
+
 async function main(): Promise<void> {
   app.append(el('h1', {}, 'Mollie-Auszahlungsberichte holen'));
   const settings = await loadSettings();
@@ -155,7 +158,7 @@ async function main(): Promise<void> {
             {
               date: berlinDate(s.settledAt),
               bankAccount: MOLLIE_BANK_ACCOUNT,
-              billingAccount: '13721',
+              billingAccount: SETTLEMENT_BILLING_ACCOUNT,
               project: MOLLIE_PROJECT,
               sphere: 'vermoegen',
               amount: -amount,
