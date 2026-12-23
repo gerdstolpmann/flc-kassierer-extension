@@ -164,8 +164,8 @@ Es wird ein Eigenbeleg in easyVerein als Entwurf angelegt.
  - kind: "selfIssuedReceipt" (camelCase, anders als "expense")
  - total_price: siehe unten
  - tax_rate: 0 (keine Umsatzsteuer auf Umsatzsteuer)
- - receiver: bleibt offen; easyVerein setzt für einen Eigenbeleg den
-   Vereinsnamen ein
+ - receiver: fest "FLC Frankfurter Leder Club e.V." (der Verein selbst;
+   die API verlangt auch bei Eigenbelegen einen Empfänger)
 
 Der Betrag des Belegs ist 19% des in der Mollie-Rechnung ausgewiesenen Betrags,
 kaufmännisch auf Cent gerundet, d.h. total_price wird auf diesen Wert gesetzt.
