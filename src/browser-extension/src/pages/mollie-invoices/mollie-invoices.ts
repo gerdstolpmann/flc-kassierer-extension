@@ -161,8 +161,8 @@ async function main(): Promise<void> {
                 is_draft: true,
                 is_receipt: false,
                 kind: 'selfissuedreceipt',
-                // Die API verlangt einen Empfänger (oder eine verknüpfte Adresse).
-                receiver: 'Mollie B.V.',
+                // Ohne receiver: Ein Eigenbeleg ist an den Verein selbst
+                // gerichtet, easyVerein setzt den Vereinsnamen ein.
                 tax_rate: 0, // keine Umsatzsteuer auf die Umsatzsteuer
                 total_price: vat,
               },

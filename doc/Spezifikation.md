@@ -164,8 +164,8 @@ Es wird ein Eigenbeleg in easyVerein als Entwurf angelegt.
  - kind: "selfissuedreceipt"
  - total_price: siehe unten
  - tax_rate: 0 (keine Umsatzsteuer auf Umsatzsteuer)
- - receiver: "Mollie B.V." (die API verlangt einen nicht leeren Empfänger
-   oder eine verknüpfte Adresse)
+ - receiver: bleibt offen; easyVerein setzt für einen Eigenbeleg den
+   Vereinsnamen ein
 
 Der Betrag des Belegs ist 19% des in der Mollie-Rechnung ausgewiesenen Betrags,
 kaufmännisch auf Cent gerundet, d.h. total_price wird auf diesen Wert gesetzt.
