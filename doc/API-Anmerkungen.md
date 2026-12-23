@@ -12,7 +12,7 @@ Das Rate-Limit ist zu beachten.
 Bei JSON-Requests ist der Content-Type des Bodies auf application/json zu
 setzen.
 
-## `invoice`-Endpunkt
+### `invoice`-Endpunkt
 
 Zum Hochladen eines Belegbilds ist wie folgt vorzugehen:
  - Eine neue Rechnung wird als Entwurf erzeugt (is_draft auf true gesetzt),
@@ -44,6 +44,117 @@ Hinweise zu Feldnamen und Werten:
  - Das Formularfeld "path" und der Content-Disposition-Header stammen aus
    der Python-Bibliothek python-easyverein
    (https://github.com/waza-ari/python-easyverein).
+
+### `bank-account`-Endpunkt
+
+Pfad: /api/v3.0/bank-account
+
+Einfaches GET
+
+Beispiel-Antwort:
+```
+{
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 575636385,
+      "org": "https://easyverein.com/api/v3.0/organization/47811",
+      "delete_after_date": null,
+      "deleted_by": "",
+      "created_at": "2026-09-20T23:53:44.460223+02:00",
+      "updated_at": "2026-09-20T23:53:44.487548+02:00",
+      "name": "Mollie",
+      "color": "#23985d",
+      "short": "MOLL",
+      "billing_account": "https://easyverein.com/api/v3.0/billing-account/57886",
+      "account_holder": null,
+      "bank_name": null,
+      "iban": "",
+      "bic": "",
+      "startsaldo": "0.00",
+      "import_saldo": "0.00",
+      "sphere": 9,
+      "compute_startsaldo_on_import": false,
+      "last_imported_date": null,
+      "creditor_address": null,
+      "order_sequence": null
+    }
+  ],
+  "current": 1
+}
+```
+
+### `billing-account`-Endpunkt
+
+Pfad: /api/v3.0/billing-account
+
+Einfaches GET mit Query-Parametern:
+ - "skr": Name des Kontenrahmens, z.B. "skr=42"
+ - "number_gte": minimale Nummer des Buchungskontos, z.B. "number_gte=42000"
+ - "number_lte": maximale Nummer des Buchungskontos, z.B. "number_lte=42999"
+
+Beispiel-Antwort:
+```
+{
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 58279,
+      "org": null,
+      "delete_after_date": null,
+      "deleted_by": "",
+      "accounting_plans": [],
+      "name": "Erlöse",
+      "exclude_in_eur": false,
+      "skr": "42",
+      "number": 42000,
+      "number_length": 5,
+      "linked_bookings": 0,
+      "default_sphere": null,
+      "category": "Betriebliche Erträge"
+    }
+  ],
+  "current": 1
+}
+```
+
+Die Seite "Buchungen" holt alle SKR-42-Konten mit
+`skr=42&number_gte=10000&number_lte=99999&limit=100` und folgt dem Link
+`next` bis zur letzten Seite.
+
+### `booking-project`-Endpunkt
+
+Pfad: /api/v3.0/booking-project
+
+Einfaches GET
+
+Beispiel-Antwort:
+```
+{
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 575638914,
+      "org": "https://easyverein.com/api/v3.0/organization/47811",
+      "delete_after_date": null,
+      "deleted_by": "",
+      "created_at": "2026-09-21T01:24:53.299874+02:00",
+      "updated_at": "2026-09-21T01:24:53.323080+02:00",
+      "name": "Fetish Flat",
+      "color": "#23985d",
+      "short": "FF",
+      "budget": "0.00",
+      "completed": false,
+      "project_cost_centre": ""
+    }
+  ],
+  "current": 1
+}
+```
+
 
 ## Mollie-API
 

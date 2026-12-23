@@ -103,6 +103,7 @@ src/
     http.ts               request(): Web-Request über den Worker
     messages.ts           Nachrichtenformat Seite ↔ Worker
     settings.ts           Einstellungen in chrome.storage.local
+    bookings.ts           Buchungstabelle in chrome.storage.local, CSV-Export
   api/
     easyverein.ts         easyVerein-Client (Rechnungsentwürfe)
     mollie.ts             Mollie-Client (Rechnungen von Mollie)
@@ -116,6 +117,7 @@ src/
     index.html            Startseite
     settings/             Unterseite „Einstellungen“
     email-invoices/       Unterseite „E-Mail-Rechnungen hochladen“
+    bookings/             Unterseite „Buchungen“
     mollie-invoices/      Unterseite „Mollie-Rechnungen holen“
     mollie-settlements/   Unterseite „Mollie-Auszahlungsberichte holen“
 ```

@@ -102,3 +102,16 @@ th.amount, td.amount { text-align: right; white-space: nowrap; }
 
 form { margin-bottom: 1.5rem; }
 .field input[type='checkbox'] { justify-self: start; }
+
+/* Breite Seiten mit großen Tabellen (Buchungen) */
+main.wide { max-width: 1400px; }
+table.bookings td { padding: 0.25rem 0.3rem; }
+table.bookings input, table.bookings select { font: inherit; font-size: 0.9rem; padding: 0.25rem 0.35rem; border: 1px solid var(--border); border-radius: var(--radius); width: 100%; box-sizing: border-box; }
+table.bookings input[type='date'] { min-width: 8.5rem; }
+table.bookings select { min-width: 7rem; }
+table.bookings .account { width: 5.5rem; }
+table.bookings .amount-col { width: 7rem; }
+table.bookings .wide-col { width: 22%; }
+table.bookings button { padding: 0.25rem 0.5rem; }
+table.bookings input.amount { text-align: right; }
+input.invalid, select.invalid { color: var(--error); border-color: var(--error); }

@@ -17,6 +17,26 @@ export const SELF_RECEIPT_RECEIVER = 'FLC Frankfurter Leder Club e.V.';
 /** Name des Formularfelds für das Belegbild beim PATCH auf eine Rechnung. */
 const INVOICE_FILE_FIELD = 'path';
 
+/** Bankkonto in easyVerein (bank-account). */
+export interface BankAccount {
+  id: number;
+  name: string;
+  short: string;
+}
+
+/** Buchungskonto in easyVerein (billing-account). */
+export interface BillingAccount {
+  number: number;
+  name: string;
+}
+
+/** Abteilung bzw. Projekt in easyVerein (booking-project). */
+export interface BookingProject {
+  id: number;
+  name: string;
+  short: string;
+}
+
 /** Angaben für einen neuen Rechnungsentwurf. */
 export interface ExpenseDraft {
   /** Empfänger (Rechnungssteller); leer wird zu "unbekannt". */
@@ -97,6 +117,42 @@ export class EasyVereinClient {
       );
     }
     return id;
+  }
+
+  /** Alle Bankkonten. */
+  async listBankAccounts(): Promise<BankAccount[]> {
+    return this.listAll<BankAccount>('/bank-account');
+  }
+
+  /** Alle Abteilungen und Projekte. */
+  async listBookingProjects(): Promise<BookingProject[]> {
+    return this.listAll<BookingProject>('/booking-project');
+  }
+
+  /** Alle Buchungskonten des Kontenrahmens SKR 42 (fünfstellige Nummern). */
+  async listSkr42Accounts(): Promise<BillingAccount[]> {
+    return this.listAll<BillingAccount>('/billing-account?skr=42&number_gte=10000&number_lte=99999');
+  }
+
+  /**
+   * Holt eine Liste vollständig, indem den Links "next" der Antworten
+   * gefolgt wird (bis zu 100 Einträge pro Seite).
+   */
+  private async listAll<T>(path: string): Promise<T[]> {
+    const result: T[] = [];
+    let url: string | null = `${BASE_URL}${path}${path.includes('?') ? '&' : '?'}limit=100`;
+    for (let page = 0; url && page < 100; page++) {
+      if (!url.startsWith(`${BASE_URL}/`)) throw new Error(`Unerwarteter Link von easyVerein: ${url}`);
+      const res = await request({ url, headers: this.headers() });
+      const body = res.body as { results?: unknown; next?: unknown } | null;
+      if (!Array.isArray(body?.results)) {
+        throw new Error(`Unerwartete Antwort von easyVerein: ${JSON.stringify(res.body).slice(0, 300)}`);
+      }
+      result.push(...(body.results as T[]));
+      // Hinter einem Proxy kann der Link mit http:// beginnen.
+      url = typeof body.next === 'string' && body.next ? body.next.replace(/^http:\/\//, 'https://') : null;
+    }
+    return result;
   }
 
   /** Prüft, welche der Rechnungsnummern (inv_number) in easyVerein bereits vorkommen. */
