@@ -11,6 +11,9 @@ import { request } from '../shared/http';
 
 const BASE_URL = 'https://easyverein.com/api/v3.0';
 
+/** Empfänger (receiver) eines Eigenbelegs (selfIssuedReceipt): der Verein selbst. */
+export const SELF_RECEIPT_RECEIVER = 'FLC Frankfurter Leder Club e.V.';
+
 /** Name des Formularfelds für das Belegbild beim PATCH auf eine Rechnung. */
 const INVOICE_FILE_FIELD = 'path';
 

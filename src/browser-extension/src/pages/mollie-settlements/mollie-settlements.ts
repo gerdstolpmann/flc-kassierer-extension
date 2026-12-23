@@ -1,4 +1,4 @@
-import { EasyVereinClient } from '../../api/easyverein';
+import { EasyVereinClient, SELF_RECEIPT_RECEIVER } from '../../api/easyverein';
 import { MollieClient, type MollieSettlement } from '../../api/mollie';
 import { loadSettings } from '../../shared/settings';
 import { byId, el } from '../../ui/dom';
@@ -20,9 +20,6 @@ const app = byId('app');
 const MAX_AGE_MONTHS = 6;
 
 const TIME_ZONE = 'Europe/Berlin';
-
-/** Empfänger eines Eigenbelegs: der Verein selbst. */
-const SELF_RECEIPT_RECEIVER = 'FLC Frankfurter Leder Club e.V.';
 
 async function main(): Promise<void> {
   app.append(el('h1', {}, 'Mollie-Auszahlungsberichte holen'));
