@@ -38,8 +38,9 @@ Hinweise zu Feldnamen und Werten:
    total_price, …). Unbekannte Felder (z.B. isDraft) ignoriert die API
    stillschweigend. Per curl geprüft; python-easyverein verwendet dagegen
    camelCase und ist hier nicht maßgeblich.
- - Aufzählungswerte werden klein geschrieben, z.B. "kind": "expense";
-   "Expense" wird mit HTTP 400 abgelehnt.
+ - Aufzählungswerte haben die Schreibweise der API-Doku, nicht snake_case:
+   "kind": "expense" ("Expense" wird mit HTTP 400 abgelehnt), aber
+   "kind": "selfIssuedReceipt" (camelCase) für einen Eigenbeleg.
  - Das Formularfeld "path" und der Content-Disposition-Header stammen aus
    der Python-Bibliothek python-easyverein
    (https://github.com/waza-ari/python-easyverein).
