@@ -609,10 +609,10 @@ Ausführungsprotokoll.
 ## Speicher der Mollie-Transaktionen
 
 Mollie kann in der Liste der Saldo-Transaktionen nicht suchen. Daher
-werden alle Transaktionen geladen und dauerhaft in der Browser-Erweiterung
-gespeichert (`chrome.storage.local`), und zwar alle Typen, nicht nur
-"payment" und "refund", da spätere Funktionen auch andere Typen brauchen
-können. Gespeichert wird der vollständige Datensatz ohne `_links`.
+werden alle Transaktionen des letzten Jahres geladen und dauerhaft in der
+Browser-Erweiterung gespeichert (`chrome.storage.local`), und zwar alle
+Typen, nicht nur "payment" und "refund", da spätere Funktionen auch andere
+Typen brauchen können. Gespeichert wird der vollständige Datensatz ohne `_links`.
 
 Mollie liefert die Transaktionen nur neueste zuerst; der Parameter `from`
 blättert ab einer Transaktion zu älteren. Daher:
@@ -622,6 +622,12 @@ blättert ab einer Transaktion zu älteren. Daher:
    gespeicherte kommt.
  - Wurde das erste Laden abgebrochen, wird es beim nächsten Mal mit `from`
    ab der ältesten gespeicherten Transaktion fortgesetzt.
+
+Gespeichert wird nur das letzte Jahr: Transaktionen, die älter als ein
+Jahr sind, werden nicht benötigt. Das Laden endet daher, sobald eine
+Transaktion kommt, die älter als ein Jahr ist, und bei jedem Aktualisieren
+werden ältere Transaktionen aus dem Speicher entfernt. Ebenso werden die
+gemerkten gebuchten Transaktionen auf das letzte Jahr beschränkt.
 
 Die Transaktionen werden bei jedem NACHSEHEN mit Buchen aktualisiert.
 

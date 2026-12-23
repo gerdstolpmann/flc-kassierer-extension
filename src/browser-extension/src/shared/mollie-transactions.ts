@@ -1,5 +1,5 @@
 /**
- * Dauerhafter Speicher der Mollie-Saldo-Transaktionen.
+ * Dauerhafter Speicher der Mollie-Saldo-Transaktionen des letzten Jahres.
  *
  * Mollie kann in dieser Liste nicht suchen und liefert sie nur neueste
  * zuerst; `from` blättert zu älteren Transaktionen. Daher werden einmal
@@ -33,19 +33,25 @@ async function save(data: StoredTransactions): Promise<void> {
   await chrome.storage.local.set({ [STORAGE_KEY]: { ...data, updatedAt: new Date().toISOString() } });
 }
 
+/** Wie weit die gespeicherte Historie zurückreicht. */
+const HISTORY_DAYS = 365;
+
 /**
  * Bringt die gespeicherten Transaktionen auf den neuesten Stand und gibt
- * alle zurück (neueste zuerst). `progress` meldet die Zahl neu geladener
- * Transaktionen.
+ * alle zurück (neueste zuerst). Gespeichert wird nur das letzte Jahr; ältere
+ * Transaktionen werden nicht geladen und aus dem Speicher entfernt.
+ * `progress` meldet die Zahl neu geladener Transaktionen.
  */
 export async function updateMollieTransactions(
   client: MollieClient,
   progress: (loaded: number) => void = () => {},
 ): Promise<MollieBalanceTransaction[]> {
+  const cutoff = Date.now() - HISTORY_DAYS * 24 * 60 * 60 * 1000;
+  const recent = (t: MollieBalanceTransaction) => Date.parse(t.createdAt) >= cutoff;
   const stored = await load();
   const known = new Set(stored.transactions.map((t) => t.id));
 
-  // 1. Neue Transaktionen von vorne, bis eine bekannte kommt.
+  // 1. Neue Transaktionen von vorne, bis eine bekannte (oder zu alte) kommt.
   const fresh: MollieBalanceTransaction[] = [];
   let from: string | undefined;
   let reachedKnown = false;
@@ -57,10 +63,14 @@ export async function updateMollieTransactions(
         reachedKnown = true;
         break;
       }
+      if (!recent(t)) {
+        reachedEnd = true;
+        break;
+      }
       fresh.push(t);
     }
     progress(fresh.length);
-    if (reachedKnown) break;
+    if (reachedKnown || reachedEnd) break;
     if (!result.next) {
       reachedEnd = true;
       break;
@@ -72,7 +82,7 @@ export async function updateMollieTransactions(
       await save({ transactions: fresh, complete: false, updatedAt: '' });
     }
   }
-  const transactions = [...fresh, ...stored.transactions];
+  const transactions = [...fresh, ...stored.transactions].filter(recent);
   let complete = stored.transactions.length === 0 ? reachedEnd : stored.complete || reachedEnd;
   await save({ transactions, complete, updatedAt: '' });
 
@@ -82,14 +92,32 @@ export async function updateMollieTransactions(
     while (next) {
       const result = await client.balanceTransactionsPage(next);
       const seen = new Set(transactions.map((t) => t.id));
-      for (const t of result.transactions) if (!seen.has(t.id)) transactions.push(t);
+      let tooOld = false;
+      for (const t of result.transactions) {
+        if (!recent(t)) {
+          tooOld = true;
+          break;
+        }
+        if (!seen.has(t.id)) transactions.push(t);
+      }
       progress(transactions.length - stored.transactions.length);
-      next = result.next;
+      next = tooOld ? undefined : result.next;
       complete = !next;
       await save({ transactions, complete, updatedAt: '' });
     }
   }
+  await pruneBookedTransactionIds(new Set(transactions.map((t) => t.id)));
   return transactions;
+}
+
+/**
+ * Vergisst gebuchte Transaktionen, die nicht mehr gespeichert sind (älter
+ * als ein Jahr); sie können keiner Rechnung mehr zugeordnet werden.
+ */
+async function pruneBookedTransactionIds(stored: Set<string>): Promise<void> {
+  const booked = await loadBookedTransactionIds();
+  const kept = [...booked].filter((id) => stored.has(id));
+  if (kept.length !== booked.size) await chrome.storage.local.set({ [BOOKED_KEY]: kept });
 }
 
 /** IDs der Transaktionen, für die schon eine Buchungszeile angelegt wurde. */
