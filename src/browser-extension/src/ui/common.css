@@ -115,3 +115,7 @@ table.bookings .wide-col { width: 22%; }
 table.bookings button { padding: 0.25rem 0.5rem; }
 table.bookings input.amount { text-align: right; }
 input.invalid, select.invalid { color: var(--error); border-color: var(--error); }
+
+/* Hinweis auf zwischengespeicherte Daten mit Button zum Aktualisieren */
+.notice.cache { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.error-text { color: var(--error); }

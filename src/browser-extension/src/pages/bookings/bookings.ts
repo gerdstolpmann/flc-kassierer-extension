@@ -1,4 +1,5 @@
 import { EasyVereinClient, type BankAccount, type BookingProject } from '../../api/easyverein';
+import { loadCachedLookups, refreshLookups, type EasyVereinLookups } from '../../shared/easyverein-cache';
 import {
   SPHERE_LABELS,
   bookingsToCsv,
@@ -35,6 +36,9 @@ const HEADER_CLASSES: Record<string, string> = {
   Verwendungszweck: 'wide-col',
 };
 
+/** Merker in sessionStorage: Cache wurde eben aktualisiert. */
+const REFRESHED_FLAG = 'bookings.lookupsRefreshed';
+
 /** Nachschlagedaten aus easyVerein. */
 interface Lookups {
   bankAccounts: BankAccount[];
@@ -67,25 +71,25 @@ async function main(): Promise<void> {
   }
   const easyVerein = new EasyVereinClient(settings.easyvereinToken);
 
-  const status = el('p', { class: 'muted' }, 'Lade Bankkonten, Buchungskonten und Projekte von easyVerein …');
+  const status = el('p', { class: 'muted' });
   app.append(status);
   let lookups: Lookups;
   try {
-    const [bankAccounts, projects, accounts] = await Promise.all([
-      easyVerein.listBankAccounts(),
-      easyVerein.listBookingProjects(),
-      easyVerein.listSkr42Accounts(),
-    ]);
-    lookups = {
-      bankAccounts: bankAccounts.sort((a, b) => a.name.localeCompare(b.name, 'de')),
-      projects: projects.sort((a, b) => a.short.localeCompare(b.short, 'de')),
-      accountNames: new Map(accounts.map((a) => [String(a.number), a.name])),
-    };
+    let data = await loadCachedLookups();
+    // Nach „Cache aktualisieren“ wird die Seite neu geladen; dann stammen die Daten frisch aus easyVerein.
+    const justRefreshed = sessionStorage.getItem(REFRESHED_FLAG) !== null;
+    sessionStorage.removeItem(REFRESHED_FLAG);
+    const fromCache = data !== undefined && !justRefreshed;
+    if (!data) {
+      status.textContent = 'Lade Bankkonten, Buchungskonten und Projekte von easyVerein …';
+      data = await refreshLookups(easyVerein);
+    }
+    lookups = toLookups(data);
+    status.replaceWith(cacheNotice(data, fromCache, easyVerein));
   } catch (err) {
     status.replaceWith(el('p', { class: 'notice error' }, `easyVerein: ${errorText(err)}`));
     return;
   }
-  status.remove();
 
   const empty = el('p', { class: 'muted' }, 'Die Buchungstabelle ist leer. Buchungen kommen über die anderen Unterseiten hinzu.');
   const tbody = el('tbody');
@@ -177,6 +181,42 @@ async function main(): Promise<void> {
     sync(bookings);
     task.reset();
   });
+}
+
+function toLookups(data: EasyVereinLookups): Lookups {
+  return {
+    bankAccounts: [...data.bankAccounts].sort((a, b) => a.name.localeCompare(b.name, 'de')),
+    projects: [...data.projects].sort((a, b) => a.short.localeCompare(b.short, 'de')),
+    accountNames: new Map(data.billingAccounts.map((a) => [String(a.number), a.name])),
+  };
+}
+
+/**
+ * Hinweis, woher Konten und Projekte stammen, mit einem Button, der sie neu
+ * aus easyVerein lädt. Danach wird die Seite neu aufgebaut, damit alle
+ * Auswahllisten den neuen Stand zeigen.
+ */
+function cacheNotice(data: EasyVereinLookups, fromCache: boolean, client: EasyVereinClient): HTMLElement {
+  const when = new Date(data.fetchedAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
+  const text = fromCache
+    ? `Verwende Konten und Projekte aus dem Cache (Stand: ${when}).`
+    : `Konten und Projekte frisch aus easyVerein geladen und im Cache gespeichert (Stand: ${when}).`;
+  const button = el('button', { type: 'button' }, 'Cache aktualisieren');
+  const message = el('span', {}, text);
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    message.textContent = 'Lade Bankkonten, Buchungskonten und Projekte von easyVerein …';
+    try {
+      await refreshLookups(client);
+      sessionStorage.setItem(REFRESHED_FLAG, '1');
+      location.reload();
+    } catch (err) {
+      message.textContent = `Aktualisieren fehlgeschlagen: ${errorText(err)}`;
+      message.classList.add('error-text');
+      button.disabled = false;
+    }
+  });
+  return el('p', { class: 'notice cache' }, message, ' ', button);
 }
 
 /** Prüft eine Buchung vor dem Export; liefert die gefundenen Fehler. */
