@@ -1,5 +1,7 @@
 import { EasyVereinClient, SELF_RECEIPT_RECEIVER } from '../../api/easyverein';
 import { MollieClient, type MollieSettlement } from '../../api/mollie';
+import { MOLLIE_BANK_ACCOUNT, MOLLIE_PROJECT, addBookings } from '../../shared/bookings';
+import { getLookups, missingBookingTargets } from '../../shared/easyverein-cache';
 import { loadSettings } from '../../shared/settings';
 import { byId, el } from '../../ui/dom';
 import { renderLayout } from '../../ui/layout';
@@ -36,8 +38,22 @@ async function main(): Promise<void> {
   const mollie = new MollieClient(mollieToken);
   const easyVerein = new EasyVereinClient(easyvereinToken);
 
-  const status = el('p', { class: 'muted' }, 'Lade Auszahlungen von Mollie …');
+  const status = el('p', { class: 'muted' }, 'Prüfe Bankkonten und Projekte in easyVerein …');
   app.append(status);
+
+  // Die Buchungszeilen brauchen das Bankkonto und das Projekt in easyVerein.
+  try {
+    const problem = missingBookingTargets(await getLookups(easyVerein), {
+      bankAccounts: [MOLLIE_BANK_ACCOUNT],
+      projects: [MOLLIE_PROJECT],
+    });
+    if (problem) throw new Error(problem);
+  } catch (err) {
+    status.replaceWith(el('p', { class: 'notice error' }, errorText(err)));
+    return;
+  }
+
+  status.textContent = 'Lade Auszahlungen von Mollie …';
 
   let settlements: MollieSettlement[];
   try {
@@ -135,6 +151,20 @@ async function main(): Promise<void> {
             [{ title: 'Auszahlung', description: 'Auszahlung auf das Girokonto', quantity: 1, unit_price: amount, tax_rate: 0, gross: true }],
           );
           log.info(`${label}: als Belegentwurf ${id} angelegt.`);
+          await addBookings([
+            {
+              date: berlinDate(s.settledAt),
+              bankAccount: MOLLIE_BANK_ACCOUNT,
+              billingAccount: '13721',
+              project: MOLLIE_PROJECT,
+              sphere: 'vermoegen',
+              amount: -amount,
+              transactionNumber: s.id,
+              purpose: `Auszahlung ${s.reference}`,
+              counterparty: SELF_RECEIPT_RECEIVER,
+            },
+          ]);
+          log.info(`${label}: Buchungszeile in die Buchungstabelle übernommen.`);
         } catch (err) {
           throw new Error(`${label}: ${errorText(err)}`);
         }

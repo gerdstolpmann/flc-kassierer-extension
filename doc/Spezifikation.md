@@ -104,9 +104,9 @@ Abteilung/Projekt wird nur als Kurzname angezeigt. Die möglichen
 Abteilungen/Projekte können von easyVerein über die booking-project-API
 bezogen werden. Abteilung/Projekt wird in der Tabelle als Dropdown angezeigt.
 
-Sphären gibt es nur zwei: "Ideeller Bereich" und "Wirtschaftlicher
-Geschäftsbetrieb". Diese sollen als Dropdown mit Label "Ideell" und
-"Geschäft" angezeigt werden.
+Sphären gibt es drei: "Ideeller Bereich", "Vermögensverwaltung" und
+"Wirtschaftlicher Geschäftsbetrieb". Diese sollen als Dropdown mit Label
+"Ideell", "Vermögen" und "Geschäft" angezeigt werden.
 
 Der Betrag wird mit Vorzeichen eingetragen: Einnahmen positiv, Ausgaben
 negativ. Die Unterseiten, die Buchungen hinzufügen, legen das Vorzeichen
@@ -155,7 +155,8 @@ Die CSV-Dateien sollen folgendes Format haben:
  - "IBAN des Gegenkontos": wird nicht befüllt (Leerstring)
  - "BIC des Gegenkontos": wird nicht befüllt (Leerstring)
  - Abteilung/Projekt: dies ist der Kurzname
- - SKR 42 Sphäre: entweder "Ideeller Bereich" oder "Wirtschaftlicher Geschäftsbetrieb"
+ - SKR 42 Sphäre: "Ideeller Bereich", "Vermögensverwaltung" oder
+   "Wirtschaftlicher Geschäftsbetrieb"
 
 
 # Unterseite "E-Mail-Rechnungen hochladen"
@@ -202,6 +203,9 @@ Desweiteren muss es das Bankkonto "Mollie-Verrechnungskonto" in easyVerein
 bzw. den gecachten Buchungsdaten geben. Wenn nicht, wird eine Fehlermeldung
 ausgegeben. Falls es das Projekt AVV nicht gibt, wird gleichfalls sofort
 mit Fehler abgebrochen.
+(Gibt es noch keine gecachten Daten, werden sie aus easyVerein geladen und
+im Cache abgelegt. Die Fehlermeldung weist darauf hin, dass nach dem Anlegen
+in easyVerein der Cache auf der Seite "Buchungen" aktualisiert werden muss.)
 
 Wie in den anderen Unterseiten wird zunächst ein Auftrag spezifiziert,
 und nach dem Drücken des "LOS"-Buttons wird dieser ausgeführt.
@@ -272,7 +276,8 @@ zusätzlich nach dem Hochladen jeder Mollie-Rechnung:
 
 Es wird geprüft, ob in easyVerein (bzw. den gecachten Daten) das
 Bankkonto "Verrechnung Umsatzsteuer" existiert. Wenn nicht, wird eine
-Fehlermeldung angezeigt und abgebrochen.
+Fehlermeldung angezeigt und abgebrochen. (Die Prüfung erfolgt nach dem
+Klick auf "LOS", bevor die erste Rechnung hochgeladen wird.)
 
 Es wird ein Eigenbeleg in easyVerein als Entwurf angelegt.
 
@@ -300,7 +305,9 @@ zusammen mit der Zeile über invoice/create-invoice angelegt.
 
 ## Buchungszeilen
 
-Für jede Mollie-Rechnung wird eine neue Buchungszeile angelegt:
+Für jede Mollie-Rechnung wird nach dem Hochladen eine neue Buchungszeile
+in der Buchungstabelle (Unterseite "Buchungen") angelegt:
+ - Datum: das Datum der Rechnung
  - Bankkonto: "Mollie-Verrechnungskonto"
  - Buchungskonto: 68551
  - Abteilung/Projekt: AVV
@@ -312,6 +319,7 @@ Für jede Mollie-Rechnung wird eine neue Buchungszeile angelegt:
 
 Falls die Zusatzfunktion für die Umsatzsteuer aktiviert ist, wird
 eine zweite Zeile angelegt:
+ - Datum: das Datum der Rechnung
  - Bankkonto: "Verrechnung Umsatzsteuer"
  - Buchungskonto: 38162
  - Abteilung/Projekt: AVV
@@ -331,6 +339,9 @@ Desweiteren muss es das Bankkonto "Mollie-Verrechnungskonto" in easyVerein
 bzw. den gecachten Buchungsdaten geben. Wenn nicht, wird eine Fehlermeldung
 ausgegeben. Falls es das Projekt AVV nicht gibt, wird gleichfalls sofort
 mit Fehler abgebrochen.
+(Gibt es noch keine gecachten Daten, werden sie aus easyVerein geladen und
+im Cache abgelegt. Die Fehlermeldung weist darauf hin, dass nach dem Anlegen
+in easyVerein der Cache auf der Seite "Buchungen" aktualisiert werden muss.)
 
 Wie in den anderen Unterseiten wird zunächst ein Auftrag spezifiziert,
 und nach dem Drücken des "LOS"-Buttons wird dieser ausgeführt.
@@ -398,7 +409,9 @@ wird händisch in easyVerein erfasst.
 
 ## Buchungszeilen
 
-Für jeden Auszahlungsbeleg wird eine neue Buchungszeile angelegt:
+Für jeden Auszahlungsbeleg wird nach dem Anlegen eine neue Buchungszeile
+in der Buchungstabelle (Unterseite "Buchungen") angelegt:
+ - Datum: das Datum des Auszahlungsbelegs
  - Bankkonto: "Mollie-Verrechnungskonto"
  - Buchungskonto: 13721
  - Abteilung/Projekt: AVV

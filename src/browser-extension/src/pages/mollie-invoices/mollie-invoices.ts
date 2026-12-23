@@ -1,5 +1,7 @@
 import { EasyVereinClient, SELF_RECEIPT_RECEIVER } from '../../api/easyverein';
 import { MollieClient, type MollieInvoice } from '../../api/mollie';
+import { MOLLIE_BANK_ACCOUNT, MOLLIE_PROJECT, addBookings, type NewBooking } from '../../shared/bookings';
+import { getLookups, missingBookingTargets, type EasyVereinLookups } from '../../shared/easyverein-cache';
 import { loadSettings } from '../../shared/settings';
 import { byId, el } from '../../ui/dom';
 import { renderLayout } from '../../ui/layout';
@@ -11,6 +13,9 @@ const app = byId('app');
 
 /** Rechnungen, die älter sind, werden nicht angezeigt. */
 const MAX_AGE_MONTHS = 6;
+
+/** Bankkonto in easyVerein für die Umsatzsteuer nach §13b UStG. */
+const VAT_BANK_ACCOUNT = 'Verrechnung Umsatzsteuer';
 
 /** Steuersatz für die Umsatzsteuer nach §13b UStG (Prozent). */
 const VAT_RATE_PERCENT = 19;
@@ -30,8 +35,21 @@ async function main(): Promise<void> {
   const mollie = new MollieClient(mollieToken);
   const easyVerein = new EasyVereinClient(easyvereinToken);
 
-  const status = el('p', { class: 'muted' }, 'Lade Rechnungen von Mollie …');
+  const status = el('p', { class: 'muted' }, 'Prüfe Bankkonten und Projekte in easyVerein …');
   app.append(status);
+
+  // Die Buchungszeilen brauchen das Bankkonto und das Projekt in easyVerein.
+  let lookups: EasyVereinLookups;
+  try {
+    lookups = await getLookups(easyVerein);
+    const problem = missingBookingTargets(lookups, { bankAccounts: [MOLLIE_BANK_ACCOUNT], projects: [MOLLIE_PROJECT] });
+    if (problem) throw new Error(problem);
+  } catch (err) {
+    status.replaceWith(el('p', { class: 'notice error' }, errorText(err)));
+    return;
+  }
+
+  status.textContent = 'Lade Rechnungen von Mollie …';
 
   let invoices: MollieInvoice[];
   try {
@@ -119,6 +137,10 @@ async function main(): Promise<void> {
     run: async (log) => {
       const selected = [...checkboxes].filter(([, cb]) => cb.checked).map(([inv]) => inv);
       if (selected.length === 0) throw new Error('Es ist keine Rechnung ausgewählt.');
+      if (withVat.checked) {
+        const problem = missingBookingTargets(lookups, { bankAccounts: [VAT_BANK_ACCOUNT] });
+        if (problem) throw new Error(problem);
+      }
       for (const inv of selected) {
         const label = `Rechnung ${inv.invoiceNumber} (${inv.id}, Referenz ${inv.reference})`;
         try {
@@ -148,6 +170,19 @@ async function main(): Promise<void> {
           log.info(`${label}: lade PDF nach easyVerein hoch …`);
           await easyVerein.uploadInvoiceFile(id, `${inv.invoiceNumber}.pdf`, pdf);
           log.info(`${label}: als Rechnungsentwurf ${id} angelegt.`);
+          const bookings: NewBooking[] = [
+            {
+              date: inv.issuedAt,
+              bankAccount: MOLLIE_BANK_ACCOUNT,
+              billingAccount: '68551',
+              project: MOLLIE_PROJECT,
+              sphere: 'ideell',
+              amount: -amount,
+              transactionNumber: '',
+              purpose: inv.invoiceNumber,
+              counterparty: 'Mollie B.V.',
+            },
+          ];
           if (withVat.checked) {
             const vat = vatAmount(inv.grossAmount);
             const vatNumber = `${inv.invoiceNumber}-TAX`;
@@ -180,7 +215,20 @@ async function main(): Promise<void> {
               ],
             );
             log.info(`${label}: Eigenbeleg ${vatNumber} als Entwurf ${vatId} angelegt.`);
+            bookings.push({
+              date: inv.issuedAt,
+              bankAccount: VAT_BANK_ACCOUNT,
+              billingAccount: '38162',
+              project: MOLLIE_PROJECT,
+              sphere: 'ideell',
+              amount: vat,
+              transactionNumber: '',
+              purpose: vatNumber,
+              counterparty: SELF_RECEIPT_RECEIVER,
+            });
           }
+          await addBookings(bookings);
+          log.info(`${label}: ${bookings.length === 1 ? 'Buchungszeile' : `${bookings.length} Buchungszeilen`} in die Buchungstabelle übernommen.`);
         } catch (err) {
           throw new Error(`${label}: ${errorText(err)}`);
         }
