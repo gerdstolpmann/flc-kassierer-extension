@@ -62,6 +62,9 @@ Die Buchungstabelle wird auf dieser Unterseite angezeigt. Der Tabelleninhalt
 kann geändert werden. Es können Zeilen gelöscht werden. Es können aber keine
 neuen Zeilen hinzukommen - dies ist nur über die anderen Unterseiten möglich.
 Ein Button "Alle löschen" leert die Tabelle nach einer Rückfrage.
+Wird eine einzelne Zeile mit einer Mollie-Transaktion (baltr_...)
+gelöscht, gilt die Transaktion wieder als ungebucht (siehe "Tickets
+holen").
 
 Bankkonten, Buchungskonten und Abteilungen/Projekte ändern sich selten,
 das Laden aus easyVerein dauert aber einige Sekunden. Sie werden daher im
@@ -558,11 +561,16 @@ Das Ergebnis steht in der Spalte "Mollie" der Tabelle:
  - Werden mehrere Transaktionen gefunden, wird ein Fehler angezeigt. Die
    Rechnung kann dann nicht ausgewählt werden.
  - Ist die Transaktion schon gebucht (siehe unten), wird die Warnung
-   "Transaktion bereits gebucht" angezeigt. Die Rechnung kann hochgeladen
-   werden, eine Buchungszeile wird aber nicht erstellt. Das kommt z.B. vor,
-   wenn eine Bestellung geändert wird: pretix erstellt dann eine
-   Rechnungskorrektur und eine neue Rechnung zur selben Bestellung,
-   ohne dass erneut bezahlt wird.
+   "bereits gebucht mit <Rechnungsnummer> am <Datum>" angezeigt. Die
+   Rechnung kann hochgeladen werden, eine Buchungszeile wird aber nur
+   erstellt, wenn in der Zeile die Checkbox "trotzdem buchen" angekreuzt
+   ist. Das kommt z.B. vor, wenn eine Bestellung geändert wird: pretix
+   erstellt dann eine Rechnungskorrektur und eine neue Rechnung zur selben
+   Bestellung, ohne dass erneut bezahlt wird.
+ - Passt dieselbe Transaktion zu mehreren Rechnungen der Tabelle, wird bei
+   jeder davon die Warnung "dieselbe Transaktion passt auch zu
+   <Rechnungsnummern>" angezeigt, ebenfalls mit der Checkbox "trotzdem
+   buchen".
 
 Aus dem Transaktionsdatensatz wird extrahiert:
  - Die Transaktions-ID im Feld `id`
@@ -600,12 +608,19 @@ Buchungstabelle (Unterseite "Buchungen") angelegt:
  - Betrag: der Zahlbetrag mit dem Vorzeichen wie in Mollie
 
 Die Erweiterung merkt sich dauerhaft (in `chrome.storage.local`), für
-welche Transaktionen schon eine Buchungszeile angelegt wurde. So wird
-dieselbe Zahlung nicht zweimal gebucht, auch nicht, wenn die
-Buchungstabelle inzwischen exportiert und geleert wurde. Passt eine
-Transaktion zu mehreren ausgewählten Rechnungen, wird nur für die erste
-eine Buchungszeile angelegt; für die anderen erscheint eine Warnung im
-Ausführungsprotokoll.
+welche Transaktionen schon eine Buchungszeile angelegt wurde, zusammen mit
+der Rechnungsnummer und dem Datum der Buchung. So wird dieselbe Zahlung
+nicht zweimal gebucht, auch nicht, wenn die Buchungstabelle inzwischen
+exportiert und geleert wurde. Passt eine Transaktion zu mehreren
+ausgewählten Rechnungen, wird nur für die erste eine Buchungszeile
+angelegt; für die anderen erscheint eine Warnung im Ausführungsprotokoll.
+Ausnahme: Ist bei einer Rechnung "trotzdem buchen" angekreuzt, wird die
+Buchungszeile auch dann angelegt, wenn die Transaktion schon gebucht ist.
+
+Wird auf der Unterseite "Buchungen" eine einzelne Buchungszeile mit einer
+Mollie-Transaktion (Transaktionsnummer baltr_...) gelöscht, gilt die
+Transaktion wieder als ungebucht. "Alle löschen" (z.B. nach dem Export)
+ändert daran nichts.
 
 ## Speicher der Mollie-Transaktionen
 

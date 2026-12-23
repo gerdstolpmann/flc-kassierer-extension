@@ -4,12 +4,13 @@ import { PretixClient, toCents, type PretixInvoice } from '../../api/pretix';
 import { MOLLIE_BANK_ACCOUNT, SPHERES, addBookings, type Sphere } from '../../shared/bookings';
 import { berlinDate } from '../../shared/dates';
 import { getLookups, missingBookingTargets, type EasyVereinLookups } from '../../shared/easyverein-cache';
-import { loadBookedTransactionIds, markTransactionBooked, updateMollieTransactions } from '../../shared/mollie-transactions';
+import { loadBookedTransactions, markTransactionBooked, updateMollieTransactions } from '../../shared/mollie-transactions';
 import { loadSettings } from '../../shared/settings';
 import { byId, el } from '../../ui/dom';
 import { renderLayout } from '../../ui/layout';
 import { createTask } from '../../ui/task';
 import { formatCents, matchMollieTransaction, type MollieMatch } from './mollie-match';
+import type { BookedTransaction } from '../../shared/mollie-transactions';
 
 /*
  * Holt die Rechnungen zu Tickets einer Veranstaltung aus pretix und lädt
@@ -200,7 +201,7 @@ async function showInvoices(
       const transactions = await updateMollieTransactions(mollie, (n) => {
         status.textContent = `Lade neue Transaktionen von Mollie … ${n}`;
       });
-      const booked = await loadBookedTransactionIds();
+      const booked = await loadBookedTransactions();
       for (const inv of invoices) matches.set(inv, matchMollieTransaction(inv, event, transactions, booked));
     } catch (err) {
       status.replaceWith(el('p', { class: 'notice error' }, `Mollie-Transaktionen: ${errorText(err)}`));
@@ -217,7 +218,17 @@ async function showInvoices(
     checkFailed = errorText(err);
   }
 
+  // Rechnungen je Transaktion, um Mehrfachtreffer anzuzeigen.
+  const invoicesByTransaction = new Map<string, string[]>();
+  for (const [inv, m] of matches) {
+    if (m.kind !== 'ok' && m.kind !== 'booked') continue;
+    const list = invoicesByTransaction.get(m.transaction.id) ?? [];
+    list.push(inv.number);
+    invoicesByTransaction.set(m.transaction.id, list);
+  }
+
   const checkboxes = new Map<PretixInvoice, HTMLInputElement>();
+  const forceBooking = new Map<PretixInvoice, HTMLInputElement>();
   const statusCells = new Map<PretixInvoice, HTMLTableCellElement>();
   const tbody = el('tbody');
   for (const inv of invoices) {
@@ -237,7 +248,7 @@ async function showInvoices(
         el('td', {}, inv.isCancellation ? 'Rechnungskorrektur' : 'Rechnung'),
         el('td', { class: 'amount' }, formatEuro(inv.totalCents / 100)),
         statusCell,
-        ...(booking ? [matchCell(match)] : []),
+        ...(booking ? [matchCell(inv, match, invoicesByTransaction, forceBooking)] : []),
       ),
     );
   }
@@ -308,7 +319,8 @@ async function showInvoices(
         checkboxes.get(inv)!.checked = false;
         const match = matches.get(inv);
         if (booking && match) {
-          const warning = await addTicketBooking(inv, event, booking, match, info);
+          const force = forceBooking.get(inv)?.checked ?? false;
+          const warning = await addTicketBooking(inv, event, booking, match, force, info);
           if (warning) log.warn(`${label}: ${warning}`);
         }
       }
@@ -316,17 +328,48 @@ async function showInvoices(
   });
 }
 
-/** Spalte „Mollie“: zugeordnete Transaktion oder Warnung/Fehler. */
-function matchCell(match: MollieMatch | undefined): HTMLTableCellElement {
+/**
+ * Spalte „Mollie“: zugeordnete Transaktion oder Warnung/Fehler. Ist die
+ * Transaktion schon gebucht oder passt sie zu mehreren Rechnungen, gibt es
+ * die Checkbox „trotzdem buchen“ (in `forceBooking` eingetragen).
+ */
+function matchCell(
+  inv: PretixInvoice,
+  match: MollieMatch | undefined,
+  invoicesByTransaction: Map<string, string[]>,
+  forceBooking: Map<PretixInvoice, HTMLInputElement>,
+): HTMLTableCellElement {
+  const forceCheckbox = () => {
+    const cb = el('input', { type: 'checkbox', class: 'force-booking' });
+    forceBooking.set(inv, cb);
+    return el('div', {}, el('label', {}, cb, ' trotzdem buchen'));
+  };
   switch (match?.kind) {
-    case 'ok':
-      return el('td', { title: match.transaction.id }, `✓ ${formatCents(match.amountCents)}`);
+    case 'ok': {
+      const others = (invoicesByTransaction.get(match.transaction.id) ?? []).filter((n) => n !== inv.number);
+      if (others.length === 0) {
+        return el('td', { title: match.transaction.id }, `✓ ${formatCents(match.amountCents)}`);
+      }
+      return el(
+        'td',
+        { title: match.transaction.id },
+        `✓ ${formatCents(match.amountCents)}`,
+        el('div', { class: 'warning-text' }, `⚠ dieselbe Transaktion passt auch zu ${others.join(', ')}`),
+        forceCheckbox(),
+      );
+    }
     case 'zero':
       return el('td', {}, '0 €, keine Buchung');
     case 'missing':
       return el('td', { class: 'warning-text' }, '⚠ ohne Mollie-Transaktion');
     case 'booked':
-      return el('td', { class: 'warning-text', title: match.transaction.id }, '⚠ Transaktion bereits gebucht');
+      return el(
+        'td',
+        { title: match.transaction.id },
+        formatCents(match.amountCents),
+        el('div', { class: 'warning-text' }, `⚠ ${bookedText(match.booked)}`),
+        forceCheckbox(),
+      );
     case 'error':
       return el('td', { class: 'error-text' }, `✗ ${match.message}`);
     default:
@@ -334,23 +377,35 @@ function matchCell(match: MollieMatch | undefined): HTMLTableCellElement {
   }
 }
 
+/** „bereits gebucht mit T-2026-00001 am 23.12.2026“ (soweit bekannt). */
+function bookedText(booked: BookedTransaction): string {
+  return (
+    'bereits gebucht' +
+    (booked.invoice ? ` mit ${booked.invoice}` : '') +
+    (booked.bookedAt ? ` am ${formatDate(booked.bookedAt)}` : '')
+  );
+}
+
 /**
  * Legt die Buchungszeile zur Mollie-Transaktion an. Liefert eine Warnung,
- * wenn keine angelegt wird und von Hand gebucht werden muss.
+ * wenn keine angelegt wird. Ist die Transaktion schon gebucht, wird nur mit
+ * `force` („trotzdem buchen“) gebucht.
  */
 async function addTicketBooking(
   inv: PretixInvoice,
   event: string,
   booking: BookingOptions,
   match: MollieMatch,
+  force: boolean,
   info: (message: string) => void,
 ): Promise<string | undefined> {
   if (match.kind === 'zero') return undefined;
   if (match.kind === 'missing') return 'ohne Mollie-Transaktion – keine Buchungszeile, bitte von Hand buchen.';
-  if (match.kind !== 'ok') return 'Mollie-Transaktion bereits gebucht – keine Buchungszeile.';
+  if (match.kind !== 'ok' && match.kind !== 'booked') return undefined;
   // Erneut prüfen: Dieselbe Transaktion kann zu mehreren Rechnungen passen.
-  if ((await loadBookedTransactionIds()).has(match.transaction.id)) {
-    return `Mollie-Transaktion ${match.transaction.id} bereits gebucht – keine Buchungszeile.`;
+  const booked = (await loadBookedTransactions()).get(match.transaction.id);
+  if (booked && !force) {
+    return `Mollie-Transaktion ${match.transaction.id} ${bookedText(booked)} – keine Buchungszeile (dafür „trotzdem buchen“ ankreuzen).`;
   }
   let purpose = `Bestellung ${event.toUpperCase()}-${inv.order}`;
   if (match.reservedCents !== 0) {
@@ -369,8 +424,11 @@ async function addTicketBooking(
       counterparty: inv.recipient || ANONYMOUS_RECEIVER,
     },
   ]);
-  await markTransactionBooked(match.transaction.id);
-  info(`Buchungszeile über ${formatCents(match.amountCents)} in die Buchungstabelle übernommen.`);
+  await markTransactionBooked(match.transaction.id, inv.number);
+  info(
+    `Buchungszeile über ${formatCents(match.amountCents)} in die Buchungstabelle übernommen` +
+      (booked ? ' (trotz bereits vorhandener Buchung).' : '.'),
+  );
   return undefined;
 }
 

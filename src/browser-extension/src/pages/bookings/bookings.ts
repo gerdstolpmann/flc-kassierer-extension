@@ -14,6 +14,7 @@ import {
   type NewBooking,
   type Sphere,
 } from '../../shared/bookings';
+import { unmarkTransactionBooked } from '../../shared/mollie-transactions';
 import { loadSettings } from '../../shared/settings';
 import { byId, el } from '../../ui/dom';
 import { renderLayout } from '../../ui/layout';
@@ -295,7 +296,13 @@ function renderRow(booking: Booking, lookups: Lookups): Row {
   };
 
   const remove = el('button', { type: 'button', title: 'Buchung löschen' }, '✕');
-  remove.addEventListener('click', () => void deleteBooking(booking.id));
+  remove.addEventListener('click', () => {
+    void (async () => {
+      await deleteBooking(booking.id);
+      // Eine gelöschte Mollie-Buchung gilt wieder als ungebucht („Tickets holen“).
+      if (booking.transactionNumber.startsWith('baltr_')) await unmarkTransactionBooked(booking.transactionNumber);
+    })();
+  });
 
   row.tr.append(
     ...[date, bank, account, project, sphere, amount, text('transactionNumber'), text('purpose'), text('counterparty'), remove].map(

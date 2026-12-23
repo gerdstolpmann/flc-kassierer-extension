@@ -106,7 +106,7 @@ export async function updateMollieTransactions(
       await save({ transactions, complete, updatedAt: '' });
     }
   }
-  await pruneBookedTransactionIds(new Set(transactions.map((t) => t.id)));
+  await pruneBookedTransactions(new Set(transactions.map((t) => t.id)));
   return transactions;
 }
 
@@ -114,21 +114,45 @@ export async function updateMollieTransactions(
  * Vergisst gebuchte Transaktionen, die nicht mehr gespeichert sind (älter
  * als ein Jahr); sie können keiner Rechnung mehr zugeordnet werden.
  */
-async function pruneBookedTransactionIds(stored: Set<string>): Promise<void> {
-  const booked = await loadBookedTransactionIds();
-  const kept = [...booked].filter((id) => stored.has(id));
-  if (kept.length !== booked.size) await chrome.storage.local.set({ [BOOKED_KEY]: kept });
+async function pruneBookedTransactions(stored: Set<string>): Promise<void> {
+  const booked = await loadBookedTransactions();
+  const before = booked.size;
+  for (const id of booked.keys()) if (!stored.has(id)) booked.delete(id);
+  if (booked.size !== before) await saveBookedTransactions(booked);
 }
 
-/** IDs der Transaktionen, für die schon eine Buchungszeile angelegt wurde. */
-export async function loadBookedTransactionIds(): Promise<Set<string>> {
-  const ids = (await chrome.storage.local.get(BOOKED_KEY))[BOOKED_KEY] as string[] | undefined;
-  return new Set(Array.isArray(ids) ? ids : []);
+/** Wann und für welche Rechnung eine Transaktion gebucht wurde. */
+export interface BookedTransaction {
+  /** Rechnungsnummer, z.B. "T-2026-00001" (leer, wenn unbekannt). */
+  invoice: string;
+  /** Datum der Buchung (YYYY-MM-DD, leer, wenn unbekannt). */
+  bookedAt: string;
 }
 
-/** Merkt sich eine Transaktion als gebucht. */
-export async function markTransactionBooked(id: string): Promise<void> {
-  const ids = await loadBookedTransactionIds();
-  ids.add(id);
-  await chrome.storage.local.set({ [BOOKED_KEY]: [...ids] });
+/** Transaktionen, für die schon eine Buchungszeile angelegt wurde. */
+export async function loadBookedTransactions(): Promise<Map<string, BookedTransaction>> {
+  const stored = (await chrome.storage.local.get(BOOKED_KEY))[BOOKED_KEY] as
+    | Record<string, BookedTransaction>
+    | string[]
+    | undefined;
+  // Frühere Fassung: nur eine Liste von IDs.
+  if (Array.isArray(stored)) return new Map(stored.map((id) => [id, { invoice: '', bookedAt: '' }]));
+  return new Map(Object.entries(stored && typeof stored === 'object' ? stored : {}));
+}
+
+async function saveBookedTransactions(booked: Map<string, BookedTransaction>): Promise<void> {
+  await chrome.storage.local.set({ [BOOKED_KEY]: Object.fromEntries(booked) });
+}
+
+/** Merkt sich eine Transaktion als gebucht (für die Rechnung `invoice`). */
+export async function markTransactionBooked(id: string, invoice: string): Promise<void> {
+  const booked = await loadBookedTransactions();
+  booked.set(id, { invoice, bookedAt: new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Berlin' }) });
+  await saveBookedTransactions(booked);
+}
+
+/** Gibt eine Transaktion wieder frei, z.B. wenn ihre Buchungszeile gelöscht wurde. */
+export async function unmarkTransactionBooked(id: string): Promise<void> {
+  const booked = await loadBookedTransactions();
+  if (booked.delete(id)) await saveBookedTransactions(booked);
 }

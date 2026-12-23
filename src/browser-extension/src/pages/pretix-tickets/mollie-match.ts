@@ -7,6 +7,7 @@
  * Typ "payment", Rechnungskorrekturen zu "refund".
  */
 import type { MollieBalanceTransaction } from '../../api/mollie';
+import type { BookedTransaction } from '../../shared/mollie-transactions';
 import { toCents, type PretixInvoice } from '../../api/pretix';
 
 export type MollieMatch =
@@ -14,24 +15,28 @@ export type MollieMatch =
   | { kind: 'zero' }
   /** Keine Transaktion gefunden: Hochladen möglich, keine Buchung. */
   | { kind: 'missing' }
-  /** Die Transaktion ist schon gebucht: Hochladen möglich, keine Buchung. */
-  | { kind: 'booked'; transaction: MollieBalanceTransaction }
+  /**
+   * Die Transaktion ist schon gebucht: Hochladen möglich, Buchung nur auf
+   * ausdrücklichen Wunsch („trotzdem buchen“).
+   */
+  | ({ kind: 'booked'; booked: BookedTransaction } & Payment)
   /** Nicht eindeutig oder unplausibel: kein Hochladen. */
   | { kind: 'error'; message: string }
-  | {
-      kind: 'ok';
-      transaction: MollieBalanceTransaction;
-      /** Zahlbetrag in Cent (payment positiv, refund negativ). */
-      amountCents: number;
-      /** Zurückgehaltener Anteil in Cent (Vorzeichen umgekehrt zum Zahlbetrag). */
-      reservedCents: number;
-    };
+  | ({ kind: 'ok' } & Payment);
+
+export interface Payment {
+  transaction: MollieBalanceTransaction;
+  /** Zahlbetrag in Cent (payment positiv, refund negativ). */
+  amountCents: number;
+  /** Zurückgehaltener Anteil in Cent (Vorzeichen umgekehrt zum Zahlbetrag). */
+  reservedCents: number;
+}
 
 export function matchMollieTransaction(
   inv: PretixInvoice,
   event: string,
   transactions: MollieBalanceTransaction[],
-  booked: Set<string>,
+  booked: Map<string, BookedTransaction>,
 ): MollieMatch {
   if (inv.totalCents === 0) return { kind: 'zero' };
   const type = inv.isCancellation ? 'refund' : 'payment';
@@ -47,7 +52,6 @@ export function matchMollieTransaction(
     return { kind: 'error', message: `mehrere Mollie-Transaktionen (${found.map((t) => t.id).join(', ')})` };
   }
   const transaction = found[0];
-  if (booked.has(transaction.id)) return { kind: 'booked', transaction };
 
   const reservation = transaction.deductionDetails?.reservations?.value;
   const reservedCents = reservation ? toCents(reservation) : 0;
@@ -64,6 +68,8 @@ export function matchMollieTransaction(
       message: `Zahlbetrag ${formatCents(amountCents)} ist größer als die Rechnung (${transaction.id})`,
     };
   }
+  const bookedInfo = booked.get(transaction.id);
+  if (bookedInfo) return { kind: 'booked', booked: bookedInfo, transaction, amountCents, reservedCents };
   return { kind: 'ok', transaction, amountCents, reservedCents };
 }
 
