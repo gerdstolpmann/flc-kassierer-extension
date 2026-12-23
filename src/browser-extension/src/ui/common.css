@@ -119,3 +119,5 @@ input.invalid, select.invalid { color: var(--error); border-color: var(--error);
 /* Hinweis auf zwischengespeicherte Daten mit Button zum Aktualisieren */
 .notice.cache { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .error-text { color: var(--error); }
+[hidden] { display: none !important; }
+.warning-text { color: var(--warn); }

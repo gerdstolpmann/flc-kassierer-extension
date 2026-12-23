@@ -270,3 +270,33 @@ anfragen. Bei HTTP 429 (Rate-Limit) ebenfalls warten.
 Quelle: pretix-Dokumentation im Repository
 https://github.com/pretix/pretix (doc/api/resources/invoices.rst,
 doc/api/fundamentals.rst).
+
+## Mollie: Saldo-Transaktionen
+
+`GET https://api.mollie.com/v2/balances/primary/transactions` liefert die
+Transaktionen des Hauptsaldos ("primary" ist ein Alias für die Saldo-ID).
+Benötigt wird ein Organisations-Token mit der Berechtigung
+"balances.read". Parameter: `limit` (höchstens 250) und `from` (ID der
+ersten Transaktion der Seite, einschließlich). Die Liste ist neueste
+zuerst sortiert; `from` und der Link `_links.next` führen zu älteren
+Transaktionen. Einen Such- oder Datumsfilter gibt es nicht.
+
+Felder: `id` (baltr_…), `type` (z.B. "payment", "refund", "chargeback",
+"outgoing-transfer", "capture-rolling-reserve-release"), `createdAt`
+(UTC), `initialAmount`, `resultAmount`, `deductions`, `deductionDetails`
+(u.a. `fees`, `commissions`, `reservations`) und `context`. Bei
+"payment" und "refund" enthält `context` u.a. `paymentId` und
+`paymentDescription`.
+
+Beispiel (gekürzt):
+
+    {"id": "baltr_WhmDwNYR87FPDbiwBhUXCh", "type": "payment",
+     "initialAmount": {"currency": "EUR", "value": "10.00"},
+     "resultAmount": {"currency": "EUR", "value": "9.71"},
+     "deductionDetails": {"fees": {"currency": "EUR", "value": "-0.02"},
+                          "reservations": {"currency": "EUR", "value": "-0.09"}},
+     "createdAt": "2022-12-16T11:23:25+00:00",
+     "context": {"paymentId": "tr_…", "paymentDescription": "Order FF-PARTY-RCVWZ-P-1"}}
+
+Quelle: https://docs.mollie.com/reference/list-balance-transactions und
+https://docs.mollie.com/reference/pagination

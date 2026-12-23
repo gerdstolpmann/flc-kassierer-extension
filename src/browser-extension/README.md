@@ -105,9 +105,11 @@ src/
     settings.ts           Einstellungen in chrome.storage.local
     bookings.ts           Buchungstabelle in chrome.storage.local, CSV-Export
     easyverein-cache.ts   Cache für Bankkonten, Buchungskonten, Projekte
+    mollie-transactions.ts  Mollie-Saldo-Transaktionen (dauerhaft), gebuchte IDs
+    dates.ts              Datum in deutscher Zeit
   api/
     easyverein.ts         easyVerein-Client (Rechnungsentwürfe)
-    mollie.ts             Mollie-Client (Rechnungen von Mollie)
+    mollie.ts             Mollie-Client (Rechnungen, Auszahlungen, Saldo-Transaktionen)
     pretix.ts             pretix-Client (Ticket-Rechnungen)
     mail.ts               Zugriff auf das Postfach über den Dienst mail-bridge
   ui/
