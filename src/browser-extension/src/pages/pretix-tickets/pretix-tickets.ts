@@ -407,7 +407,8 @@ async function addTicketBooking(
   if (booked && !force) {
     return `Mollie-Transaktion ${match.transaction.id} ${bookedText(booked)} – keine Buchungszeile (dafür „trotzdem buchen“ ankreuzen).`;
   }
-  let purpose = `Bestellung ${event.toUpperCase()}-${inv.order}`;
+  const basePurpose = `Bestellung ${event.toUpperCase()}-${inv.order}`;
+  let purpose = basePurpose;
   if (match.reservedCents !== 0) {
     purpose += ` - Teilzahlung, es wurde € ${(Math.abs(match.reservedCents) / 100).toLocaleString('de-DE', { minimumFractionDigits: 2 })} zurückgehalten`;
   }
@@ -424,7 +425,17 @@ async function addTicketBooking(
       counterparty: inv.recipient || ANONYMOUS_RECEIVER,
     },
   ]);
-  await markTransactionBooked(match.transaction.id, inv.number);
+  const paymentId = match.transaction.context?.paymentId;
+  // Angaben merken, damit später freigegebene Rücklagen gleich gebucht werden können.
+  await markTransactionBooked(match.transaction.id, inv.number, {
+    billingAccount: booking.billingAccount,
+    project: booking.project,
+    sphere: booking.sphere,
+    purpose: basePurpose,
+    counterparty: inv.recipient || ANONYMOUS_RECEIVER,
+    paymentId: typeof paymentId === 'string' ? paymentId : '',
+    reservedCents: Math.abs(match.reservedCents),
+  });
   info(
     `Buchungszeile über ${formatCents(match.amountCents)} in die Buchungstabelle übernommen` +
       (booked ? ' (trotz bereits vorhandener Buchung).' : '.'),

@@ -2,11 +2,12 @@ import { EasyVereinClient } from '../../api/easyverein';
 import { MollieClient, type MollieBalanceTransaction } from '../../api/mollie';
 import { TIME_ZONE } from '../../shared/dates';
 import { loadKnownRefNumbers, saveKnownRefNumbers } from '../../shared/known-ref-numbers';
-import { loadMollieTransactions, updateMollieTransactions } from '../../shared/mollie-transactions';
+import { loadBookedTransactions, loadMollieTransactions, updateMollieTransactions } from '../../shared/mollie-transactions';
 import { loadSettings } from '../../shared/settings';
 import { byId, el } from '../../ui/dom';
 import { renderLayout } from '../../ui/layout';
 import { createTask, type TaskLog } from '../../ui/task';
+import { RESERVE_RELEASE_TYPES, findReserveReleases, reserveReleasesSection } from './reserve-releases';
 
 /*
  * Spürt gespeicherte Mollie-Transaktionen auf, die einen unbekannten Typ
@@ -18,7 +19,7 @@ renderLayout('mollie-reconcile');
 const app = byId('app');
 
 /** Typen, die bekannt sind und nicht gemeldet werden. */
-const KNOWN_TYPES = new Set(['payment', 'refund', 'outgoing-transfer', 'invoice-compensation']);
+const KNOWN_TYPES = new Set(['payment', 'refund', 'outgoing-transfer', 'invoice-compensation', ...RESERVE_RELEASE_TYPES]);
 
 /** So viele ref_numbers werden zwischen zwei Fortschrittsmeldungen abgefragt. */
 const PROGRESS_STEP = 20;
@@ -135,13 +136,20 @@ async function reconcile(log: TaskLog, easyVerein: EasyVereinClient): Promise<vo
     for (const t of byRef.get(ref)!) findings.push({ transaction: t, reason: `keine Rechnung mit ref_number ${ref}` });
   }
 
+  // Freigegebene Rücklagen, die noch nicht gebucht sind.
+  const releases = findReserveReleases(transactions, await loadBookedTransactions());
+  if (releases.length > 0) {
+    log.warn(`${releases.length} freigegebene Rücklagen sind noch nicht gebucht, siehe unten.`);
+    log.resultArea.append(reserveReleasesSection(releases, showJson));
+  }
+
   findings.sort((a, b) => b.transaction.createdAt.localeCompare(a.transaction.createdAt));
   if (findings.length === 0) {
-    log.success('Alle Transaktionen sind bekannt und zugeordnet.');
+    log.success('Keine auffälligen Transaktionen.');
     return;
   }
   log.warn(`${findings.length} auffällige Transaktionen, siehe Tabelle.`);
-  log.resultArea.append(findingsTable(findings));
+  log.resultArea.append(el('h2', {}, 'Auffällige Transaktionen'), findingsTable(findings));
 }
 
 /** ref_number aus der Beschreibung, z.B. "Order FF-PARTY-RCVWZ-P-1" → "FF-PARTY-RCVWZ". */

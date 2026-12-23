@@ -609,7 +609,11 @@ Buchungstabelle (Unterseite "Buchungen") angelegt:
 
 Die Erweiterung merkt sich dauerhaft (in `chrome.storage.local`), für
 welche Transaktionen schon eine Buchungszeile angelegt wurde, zusammen mit
-der Rechnungsnummer und dem Datum der Buchung. So wird dieselbe Zahlung
+der Rechnungsnummer und dem Datum der Buchung. Außerdem merkt sie sich die
+Angaben der Buchungszeile (Buchungskonto, Projekt, Sphäre, Verwendungszweck
+ohne Zusatz, Zahler/Empfänger), die Mollie-Zahlung (context.paymentId) und
+den zurückgehaltenen Betrag; damit werden später freigegebene Rücklagen
+gebucht (siehe "Abgleich Mollie"). So wird dieselbe Zahlung
 nicht zweimal gebucht, auch nicht, wenn die Buchungstabelle inzwischen
 exportiert und geleert wurde. Passt eine Transaktion zu mehreren
 ausgewählten Rechnungen, wird nur für die erste eine Buchungszeile
@@ -671,6 +675,8 @@ Nach dem Klicken auf LOS passiert folgendes:
     - refund
     - outgoing-transfer
     - invoice-compensation
+    - api-payment-rolling-reserve-release und
+      capture-rolling-reserve-release (freigegebene Rücklagen, siehe unten)
  - Transaktionen der Typen payment und refund werden gesucht, denen
    keine Bestellung in easyVerein zugeordnet werden kann. Hierzu wird
    versucht, die `ref_number` zu bestimmen, unter der die Rechnung
@@ -708,3 +714,55 @@ Die Transaktions-ID ist klickbar. Falls darauf geklickt wird,
 zeigt die Erweiterung in einem Overlay den formatierten JSON-Text der
 Transaktion an. Ein Button erlaubt es, das Overlay wieder zu schließen
 (ebenso die Escape-Taste).
+
+## Freigegebene Rücklagen
+
+Bei Kreditkartenzahlungen hält Mollie einen Teil des Betrags zurück
+(deductionDetails.reservations, siehe "Tickets holen") und gibt ihn
+später in einer eigenen Transaktion vom Typ
+"api-payment-rolling-reserve-release" frei. (Die Mollie-Dokumentation
+nennt auch "capture-rolling-reserve-release"; dieser Typ wird gleich
+behandelt.) Der freigegebene Betrag steht in initialAmount.value; weitere
+Abzüge gibt es nicht. context.paymentId und context.paymentDescription
+sind gesetzt. Rücklagen gibt es bisher nur bei Tickets.
+
+Nach dem Klicken auf LOS werden außerdem die Freigaben gesucht, für die
+noch keine Buchungszeile angelegt wurde. Sie werden über
+context.paymentId der ursprünglichen Transaktion vom Typ payment
+zugeordnet, und es wird geprüft, ob diese über die Erweiterung gebucht
+wurde (siehe "Tickets holen"). Die Freigaben werden in einem eigenen
+Abschnitt "Freigegebene Rücklagen" über der Tabelle der auffälligen
+Transaktionen angezeigt. Die Spalten sind:
+ - Checkbox (vorbelegt)
+ - Datum (createdAt)
+ - Transaktions-ID (klickbar wie oben)
+ - Beschreibung (context.paymentDescription)
+ - Betrag
+ - Ursprüngliche Buchung: Verwendungszweck, Buchungskonto, Projekt und
+   Sphäre der ursprünglichen Buchung, oder eine Warnung
+
+Eine Warnung wird angezeigt, und die Freigabe kann nicht ausgewählt
+werden, wenn
+ - die ursprüngliche Zahlung nicht gespeichert ist,
+ - die ursprüngliche Zahlung nicht über die Erweiterung gebucht wurde,
+ - der freigegebene Betrag nicht positiv ist, oder
+ - die Summe aller Freigaben zu einer Zahlung den zurückgehaltenen
+   Betrag übersteigt.
+In diesen Fällen muss von Hand gebucht werden.
+
+Ein Button "Buchungszeilen anlegen" legt für die ausgewählten Freigaben
+je eine Buchungszeile an:
+ - Datum: das Datum der Freigabe (in deutscher Zeit)
+ - Bankkonto: "Mollie-Verrechnungskonto"
+ - Buchungskonto, Abteilung/Projekt, Sphäre: wie bei der ursprünglichen
+   Buchung
+ - Transaktionsnummer: die Transaktions-ID der Freigabe
+ - Verwendungszweck: wie bei der ursprünglichen Buchung, ergänzt um
+   " - Restzahlung, freigegeben € <betrag>", z.B. "Bestellung
+   FF-PARTY-RCVWZ - Restzahlung, freigegeben € 5,00"
+ - Zahler/Empfänger: wie bei der ursprünglichen Buchung
+ - Betrag: der freigegebene Betrag
+
+Danach gilt die Freigabe als gebucht und erscheint nicht mehr. Wird ihre
+Buchungszeile auf der Unterseite "Buchungen" einzeln gelöscht, gilt sie
+wieder als ungebucht (wie bei "Tickets holen").
