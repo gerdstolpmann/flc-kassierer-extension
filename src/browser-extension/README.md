@@ -117,6 +117,7 @@ src/
     settings/             Unterseite „Einstellungen“
     email-invoices/       Unterseite „E-Mail-Rechnungen hochladen“
     mollie-invoices/      Unterseite „Mollie-Rechnungen holen“
+    mollie-settlements/   Unterseite „Mollie-Auszahlungsberichte holen“
 ```
 
 ### Web-Requests und CORS

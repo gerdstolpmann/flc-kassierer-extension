@@ -176,3 +176,72 @@ ausgewiesenen Betrags" als title und dem Rechenweg als description, z.B.
 "19% von €19,11 in der Mollie-Rechnung" (Menge 1, Einzelpreis = Betrag des
 Belegs, Steuersatz 0, gross true). Wie bei den Mollie-Rechnungen wird der Beleg
 zusammen mit der Zeile über invoice/create-invoice angelegt.
+
+# Unterseite "Mollie-Auszahlungsberichte holen"
+
+Diese Unterseite benötigt sowohl das Mollie-Token als auch das
+easyVerein-Token. Wenn eines nicht vorhanden ist, wird sofort
+ein Fehler angezeigt.
+
+Wie in den anderen Unterseiten wird zunächst ein Auftrag spezifiziert,
+und nach dem Drücken des "LOS"-Buttons wird dieser ausgeführt.
+
+Die Auszahlungen werden über die Settlements-API von Mollie geladen
+(`GET /v2/settlements`, Berechtigung "settlements.read" des Mollie-Tokens).
+Angezeigt werden nur ausgezahlte Auszahlungen (Status "paidout", in der
+Mollie-Oberfläche "Bezahlt") der letzten 6 Monate.
+
+(Ursprünglich war vorgesehen, die Seite
+https://my.mollie.com/dashboard/org_19598148/reports/settlements in einem
+Tab zu öffnen und per HTML-Scraping auszulesen,
+[Beispiel](specdata/Mollie-Auszahlungen.html). Die Settlements-API liefert
+dieselben Daten zuverlässiger, ohne zusätzliche Berechtigungen und ohne
+den Umweg über einen Tab.)
+
+Die Auszahlungen werden mit den Belegen abgeglichen, die bereits nach
+easyVerein hochgeladen wurden (Suche nach ref_number).
+
+Danach wird in der Extension angezeigt, welche Berichte ladbar sind.
+Eine Tabelle wird angezeigt, bei der für jeden Bericht angezeigt wird:
+
+ - Die Nummer (Feld "reference"), z.B. 19598148.2612.04. Die Nummer ist
+   anklickbar und führt in einem neuen Tab zu derselben Seite, die auch
+   in Mollie angezeigt wird, wenn man auf die Tabellenzeile klickt, z.B.
+   https://my.mollie.com/dashboard/org_19598148/reports/settlements/stl_wac7vk
+   für den Beleg 19598148.2612.04. Die ID "stl_…" kommt aus dem Feld "id",
+   die Organisationsnummer (19598148) ist der erste Teil der Nummer.
+ - Datum (selbes Format wie in Mollie-Seite, z.B. "25. November 2026 um
+   06:31"; Feld "settledAt", in deutscher Zeit)
+ - Gesamtbetrag (Feld "amount")
+ - ob bereits in easyVerein vorhanden
+ 
+Pro Tabellenzeile gibt es eine Checkbox, die die Berichte auswählt.
+
+Nach dem Klick auf "LOS" sollen Belege in easyVerein angelegt werden,
+allerdings ohne ein PDF hochzuladen. Die Belege sollen diese Felder
+haben:
+
+ - date: Das Datum des Auszahlungsbelegs
+ - description: fest "Mollie-Auszahlung auf Girokonto"
+ - gross: true
+ - inv_number: nicht angeben
+ - ref_number: die Nummer des Auszahlungsreports, z.B. 19598148.2612.04
+ - is_draft: true
+ - is_receipt: true
+ - kind: "expense"
+ - receiver: "Mollie B.V."
+ - total_price: der Gesamtbetrag
+ - tax_rate: 0 (reine Auszahlung ohne Steuer)
+
+Es soll eine Zeile zu dem Beleg hinzugefügt werden. Der Titel ist
+"Auszahlung", und die description ist "Auszahlung auf das Girokonto".
+Wie bei den Mollie-Rechnungen wird der Beleg zusammen mit der Zeile über
+invoice/create-invoice angelegt (Menge 1, Einzelpreis = Gesamtbetrag,
+Steuersatz 0, gross true). Als Datum wird der Tag von "settledAt" in
+deutscher Zeit eingetragen.
+
+Hinweis zur Buchung: easyVerein stellt eine Umbuchung als Abfolge einer
+Auszahlung und einer Einnahme dar. Erster Buchungsschritt: Mollie-Konto an
+Geldtransit; zweiter Buchungsschritt: Geldtransit an Girokonto. Diese
+Unterseite legt nur den Beleg für den ersten Buchungsschritt an. Der zweite
+wird händisch in easyVerein erfasst.

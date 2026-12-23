@@ -1,5 +1,5 @@
 /**
- * Client für die Invoices-API von Mollie (siehe doc/API-Anmerkungen.md).
+ * Client für die Invoices- und Settlements-API von Mollie (siehe doc/API-Anmerkungen.md).
  *
  * Die Invoices-API liefert die Rechnungen, die Mollie dem Verein stellt
  * (Transaktionsgebühren). Sie verlangt ein Organisations-Token
@@ -50,6 +50,28 @@ export interface MollieInvoice {
   pdfUrl: string | undefined;
 }
 
+interface SettlementData {
+  id: string;
+  reference: string;
+  status: string;
+  settledAt: string | null;
+  amount: Amount;
+}
+
+export interface MollieSettlement {
+  /** ID der Auszahlung ("stl_…"). */
+  id: string;
+  /** Nummer der Auszahlung, z.B. "19598148.2612.04". */
+  reference: string;
+  /** Zeitpunkt der Auszahlung (ISO 8601). */
+  settledAt: string;
+  /** Betrag als Dezimalzahl in Textform, z.B. "677.33". */
+  amount: string;
+  currency: string;
+  /** Link auf die Auszahlung in der Mollie-Oberfläche. */
+  dashboardUrl: string;
+}
+
 export class MollieClient {
   constructor(private readonly token: string) {}
 
@@ -85,6 +107,44 @@ export class MollieClient {
     return result.sort((a, b) => b.issuedAt.localeCompare(a.issuedAt));
   }
 
+  /**
+   * Liefert alle ausgezahlten Auszahlungen (Status "paidout") ab dem
+   * Zeitpunkt `since` (ISO 8601), neueste zuerst.
+   * Benötigt die Berechtigung "settlements.read".
+   */
+  async listSettlements(since: string): Promise<MollieSettlement[]> {
+    const result: MollieSettlement[] = [];
+    let url: string | undefined = `${BASE_URL}/settlements?limit=${PAGE_LIMIT}`;
+    while (url) {
+      const res = await request(
+        { url, headers: { Authorization: `Bearer ${this.token}` } },
+        { allowErrorStatus: true },
+      );
+      checkResponse(res, 'settlements.read');
+      const body = res.body as {
+        _embedded?: { settlements?: SettlementData[] };
+        _links?: { next?: { href?: string } | null };
+      } | null;
+      const page = body?._embedded?.settlements;
+      if (!Array.isArray(page)) {
+        throw new Error(`Unerwartete Antwort von Mollie: ${JSON.stringify(res.body)}`);
+      }
+      let reachedOlder = false;
+      for (const data of page) {
+        // Offene und anstehende Auszahlungen haben noch kein settledAt.
+        if (data.status !== 'paidout' || !data.settledAt) continue;
+        if (data.settledAt < since) {
+          reachedOlder = true;
+          continue;
+        }
+        result.push(toSettlement(data));
+      }
+      // Mollie liefert die neuesten Auszahlungen zuerst.
+      url = reachedOlder ? undefined : (body?._links?.next?.href ?? undefined);
+    }
+    return result.sort((a, b) => b.settledAt.localeCompare(a.settledAt));
+  }
+
   /** Lädt das PDF einer Rechnung herunter. */
   async downloadPdf(invoice: MollieInvoice): Promise<Uint8Array> {
     if (!invoice.pdfUrl) throw new Error('Mollie stellt für diese Rechnung kein PDF bereit.');
@@ -98,6 +158,23 @@ export class MollieClient {
     }
     return pdf;
   }
+}
+
+/**
+ * Die Organisationsnummer ist der erste Teil der Auszahlungsnummer
+ * ("19598148.2612.04" → org_19598148); damit entsteht derselbe Link wie in
+ * der Mollie-Oberfläche.
+ */
+function toSettlement(data: SettlementData): MollieSettlement {
+  const orgNumber = data.reference.split('.')[0];
+  return {
+    id: data.id,
+    reference: data.reference,
+    settledAt: data.settledAt!,
+    amount: data.amount.value,
+    currency: data.amount.currency,
+    dashboardUrl: `https://my.mollie.com/dashboard/org_${orgNumber}/reports/settlements/${data.id}`,
+  };
 }
 
 function toInvoice(data: InvoiceData): MollieInvoice {
@@ -127,14 +204,14 @@ function servicePeriod(data: InvoiceData): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
-function checkResponse(res: HttpResponse): void {
+function checkResponse(res: HttpResponse, permission = 'invoices.read'): void {
   if (res.ok) return;
   const detail = (res.body as { detail?: unknown } | null)?.detail;
   const suffix = typeof detail === 'string' ? ` (${detail})` : '';
   if (res.status === 401 || res.status === 403) {
     throw new Error(
-      `Mollie lehnt den Zugriff ab (HTTP ${res.status})${suffix}. Für Rechnungen wird ein ` +
-        'Organisations-Token mit der Berechtigung „invoices.read“ benötigt; ein API-Schlüssel ' +
+      `Mollie lehnt den Zugriff ab (HTTP ${res.status})${suffix}. Benötigt wird ein ` +
+        `Organisations-Token mit der Berechtigung „${permission}“; ein API-Schlüssel ` +
         '(live_…) genügt nicht. Bitte das Mollie-Token in den Einstellungen prüfen.',
     );
   }
