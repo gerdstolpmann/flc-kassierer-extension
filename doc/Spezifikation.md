@@ -657,7 +657,11 @@ wenn eines davon nicht gesetzt ist.
 
 Diese Seite spürt Mollie-Transaktionen auf, die einen unbekannten
 Transaktionstyp haben oder die auf eine unbekannte Bestellung verweisen.
-Nur die Transaktionen im Zwischenspeicher werden analysiert.
+Nur die Transaktionen im Zwischenspeicher werden analysiert (siehe
+"Speicher der Mollie-Transaktionen", also das letzte Jahr). Die Seite
+zeigt an, wie viele Transaktionen gespeichert sind und von wann der Stand
+ist. Ein Button "Transaktionen aktualisieren" holt neue Transaktionen von
+Mollie in den Zwischenspeicher (wie bei "Tickets holen").
 
 Nach dem Klicken auf LOS passiert folgendes:
 
@@ -670,7 +674,21 @@ Nach dem Klicken auf LOS passiert folgendes:
  - Transaktionen der Typen payment und refund werden gesucht, denen
    keine Bestellung in easyVerein zugeordnet werden kann. Hierzu wird
    versucht, die `ref_number` zu bestimmen, unter der die Rechnung
-   in easyVerein bekannt sein müsste (aus `<kurzname>-<order>`).
+   in easyVerein bekannt sein müsste (aus `<kurzname>-<order>`). Sie
+   steht in context.paymentDescription vor "-P-<Zahl>", z.B. ergibt
+   "Order FF-PARTY-RCVWZ-P-1" die ref_number "FF-PARTY-RCVWZ". Lässt sich
+   keine ref_number bestimmen (z.B. bei Zahlungen, die nicht aus dem
+   Ticket-Shop kommen), wird die Transaktion ebenfalls gemeldet.
+
+Jede ref_number wird einzeln bei easyVerein abgefragt; das Protokoll
+zeigt den Fortschritt. ref_numbers, zu denen es eine Rechnung gibt, merkt
+sich die Erweiterung dauerhaft (in `chrome.storage.local`, beschränkt auf
+das letzte Jahr), so dass ein erneuter Abgleich nur noch die übrigen
+abfragt.
+
+Hinweis: Ein refund hat dieselbe paymentDescription wie die ursprüngliche
+Zahlung. Er gilt daher schon als zugeordnet, wenn es die ursprüngliche
+Rechnung gibt, auch wenn die Rechnungskorrektur in easyVerein fehlt.
 
 Die so bestimmten Transaktionen werden tabellarisch angezeigt. Die
 Spalten sind:
@@ -679,8 +697,14 @@ Spalten sind:
  - Typ
  - Beschreibung, falls verfügbar - diese wird aus den Feldern
    context.paymentDescription, context.refundDescription oder
-   context.chargebackDescription erzeugt
+   context.chargebackDescription erzeugt (das erste nicht leere Feld)
+ - Grund: "unbekannter Typ", "Beschreibung ohne Bestellnummer" oder
+   "keine Rechnung mit ref_number <ref_number>"
+
+Die neuesten Transaktionen stehen oben. Gibt es keine auffälligen
+Transaktionen, meldet das Protokoll dies statt einer Tabelle.
 
 Die Transaktions-ID ist klickbar. Falls darauf geklickt wird,
 zeigt die Erweiterung in einem Overlay den formatierten JSON-Text der
-Transaktion an. Ein Button erlaubt es, das Overlay wieder zu schließen.
+Transaktion an. Ein Button erlaubt es, das Overlay wieder zu schließen
+(ebenso die Escape-Taste).
