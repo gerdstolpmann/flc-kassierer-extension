@@ -649,3 +649,38 @@ Die Transaktionen werden bei jedem NACHSEHEN mit Buchen aktualisiert.
 
 Weitere Buchungsfälle werden in einer weiteren Unterseite behandelt
 (werden).
+
+# Unterseite "Abgleich Mollie"
+
+Diese Unterseite benötigt das easyVerein- als auch das Mollie-Token. Fehler,
+wenn eines davon nicht gesetzt ist.
+
+Diese Seite spürt Mollie-Transaktionen auf, die einen unbekannten
+Transaktionstyp haben oder die auf eine unbekannte Bestellung verweisen.
+Nur die Transaktionen im Zwischenspeicher werden analysiert.
+
+Nach dem Klicken auf LOS passiert folgendes:
+
+ - Transaktionen mit unbekannten Typen werden gesucht. Als bekannt werden
+   diese Typen betrachtet:
+    - payment
+    - refund
+    - outgoing-transfer
+    - invoice-compensation
+ - Transaktionen der Typen payment und refund werden gesucht, denen
+   keine Bestellung in easyVerein zugeordnet werden kann. Hierzu wird
+   versucht, die `ref_number` zu bestimmen, unter der die Rechnung
+   in easyVerein bekannt sein müsste (aus `<kurzname>-<order>`).
+
+Die so bestimmten Transaktionen werden tabellarisch angezeigt. Die
+Spalten sind:
+ - Datum (createdAt)
+ - Transaktions-ID
+ - Typ
+ - Beschreibung, falls verfügbar - diese wird aus den Feldern
+   context.paymentDescription, context.refundDescription oder
+   context.chargebackDescription erzeugt
+
+Die Transaktions-ID ist klickbar. Falls darauf geklickt wird,
+zeigt die Erweiterung in einem Overlay den formatierten JSON-Text der
+Transaktion an. Ein Button erlaubt es, das Overlay wieder zu schließen.
