@@ -23,7 +23,7 @@ export type MollieMatch =
       transaction: MollieBalanceTransaction;
       /** Zahlbetrag in Cent (payment positiv, refund negativ). */
       amountCents: number;
-      /** Zurückgehaltener Anteil in Cent (≤ 0). */
+      /** Zurückgehaltener Anteil in Cent (Vorzeichen umgekehrt zum Zahlbetrag). */
       reservedCents: number;
     };
 

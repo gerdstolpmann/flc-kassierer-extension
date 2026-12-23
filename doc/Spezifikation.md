@@ -570,9 +570,10 @@ Aus dem Transaktionsdatensatz wird extrahiert:
  - Der Zahlbetrag. Dieser ergibt sich aus der Summe von
    initialAmount.value (ein Dezimalstring als JSON-String) und,
    sofern vorhanden, deductionDetails.reservations.value (auch ein
-   String, der eine Dezimalzahl darstellt). Letzterer Betrag ist immer
-   negativ, wenn vorhanden, und stellt den zurückgehaltenen Anteil
-   dar (Hintergrund: bei Kreditkartenzahlungen wird ein Anteil erst
+   String, der eine Dezimalzahl darstellt). Letzterer Betrag hat,
+   wenn vorhanden, immer das umgekehrte Vorzeichen zu
+   initialAmount.value (bei "payment" negativ, bei "refund" positiv)
+   und stellt den zurückgehaltenen Anteil dar (Hintergrund: bei Kreditkartenzahlungen wird ein Anteil erst
    einige Monate später ausgezahlt.) Wenn der Typ "payment" ist,
    ist der so erhaltene Zahlbetrag positiv. Beim Typ "refund" ist
    der Zahlbetrag negativ.
