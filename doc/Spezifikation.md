@@ -420,3 +420,62 @@ in der Buchungstabelle (Unterseite "Buchungen") angelegt:
  - Verwendungszweck: "Auszahlung " und dann die Nummer des Auszahlungsberichts
  - Zahler/Empfänger: "FLC Frankfurter Leder Club e.V."
  - Betrag: der Betrag der Auszahlung mit negativem Vorzeichen
+
+# Unterseite "Tickets holen"
+
+Diese Unterseite benötigt sowohl das Pretix-Token als auch das
+easyVerein-Token. Wenn eines nicht vorhanden ist, wird sofort
+ein Fehler angezeigt.
+
+Hier geht es darum, die PDF-Rechnungen zu Tickets aus der
+pretix-Installation bei https://tickets.flc-cloud.de abzuholen und
+nach easyVerein zu transferieren.
+
+Der Auftrag wird wie folgt angegeben: Der Benutzer wird aufgefordert,
+einen Veranstaltungs-Kurznamen und ein Startdatum einzugeben, und dann
+einen Button "NACHSEHEN" zu klicken.
+
+Nachdem auf NACHSEHEN geklickt worden ist, werden die Rechnungen zu
+den Tickets gesucht, die zu der Veranstaltung passen und ein
+Rechnungsdatum haben, das an oder nach dem Startdatum liegt. Außerdem
+wird geprüft, ob die Rechnung schon nach easyVerein hochgeladen worden
+ist. Diese Rechnungen werden in einer Tabelle angezeigt. Die Spalten
+sind:
+ - Rechnungsnummer (T-...)
+ - Rechnungsdatum
+ - Bestellnummer (in pretix `order` genannt)
+ - Art: "Rechnung" oder "Rechnungskorrektur"
+ - Brutto-Betrag
+
+Wie in den anderen Tabellen kann man die Rechnungen mit einer Checkbox
+auswählen. Da diese Tabelle groß werden kann, gibt es zusätzlich die
+Möglichkeit, alle Rechnungen auszuwählen, sowie die Möglichkeit,
+die Auswahl zurückzusetzen.
+
+Unter der Tabelle ist eine Checkbox: "Rechnungen als Entwurf hochladen."
+
+Nun erscheint auch der Button "LOS". Wenn geklickt, werden die ausgewählten
+Rechnungen nach easyVerein hochgeladen. Die Felder werden wie folgt
+gesetzt:
+
+ - date: Das Datum der Rechnung
+ - description: Falls es eine Korrektur ist: "Korrektur der Rechnung
+   <T-nummer> zur Bestellung <bestellnummer> im FLC-Ticket-Shop", und ansonsten
+   "Bestllung <bestellnummer> im FLC-Ticket-Shop".
+ - gross: true
+ - inv_number: Rechnungsnummer (T-...)
+ - is_draft: true falls Entwurf ausgewählt, sonst false
+ - is_receipt: true
+ - kind: falls der Gesamtbetrag positiv: "revenue", sonst "expense"
+ - receiver: der Name des Bestellers. Falls unbekannt, "Anonymer Besteller".
+   (pretix gibt den Namen als `invoice_to_company` (falls gesetzt) oder
+   sonst in `invoice_to_name` zurück.)
+ - ref_number: der String <kurzname>-<bestellnummer>
+ - total_price: der Absolutwert des Bruttobetrags
+ - tax_rate: 0 (keine Steuerberechnung)
+
+Die Zeilen der Rechnung werden aus pretix übernommen. Hierzu wird
+"title" auf den festen String "Position" gesetzt, und die "description"
+auf die "description", die von pretix kommt. Der quantity ist auf 1
+gesetzt. unit_price ist der Absolutwert aus pretix. Steuern können
+unberücksichtigt bleiben.

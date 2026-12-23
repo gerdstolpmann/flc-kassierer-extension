@@ -218,3 +218,41 @@ Filter stillschweigend ignoriert, vergleicht die Erweiterung die Nummern der
 gelieferten Rechnungen zusätzlich selbst. Dass easyVerein den Filter
 `ref_number` unterstützt, ist nicht geprüft; ohne Filter fände der Abgleich
 nur Treffer auf der ersten Seite (100 Rechnungen).
+
+## pretix-API
+
+Dokumentation: https://docs.pretix.eu/dev/api/index.html
+
+### Authentifizierung
+
+Das Token wird als Authorization-Header geschickt. Eine Besonderheit ist,
+dass statt "Bearer" der Präfix "Token" verwendet wird.
+
+### Organisator
+
+Der Organisator ist fest "FLC".
+
+### Event-Kurznamen
+
+In der API tauchen die Event-Kurznamen einfach als "(event)" in
+der URL auf.
+
+### Endpunkt `invoices`
+
+`GET /api/v1/organizers/(organizer)/events/(event)/invoices/`
+
+Das pretix-System ist so konfiguriert, dass Rechnungen mit
+`T-` anfangen, gefolgt vonn der Jahreszahl und einer fünfstelligen
+Nummer, z.B. "T-2026-00020". Die Rechnungsnummer speichert
+pretix im Feld `number`.
+
+Falls bei einer Rechnung `is_cancellation` auf true gesetzt ist,
+handelt es sich um eine Rechnungskorrektur, die die korrigierte
+Rechnung ergänzt. Die Nummer der korrigierten Rechnung findet sich
+in `refers`. Beispielsweise könnte es sich bei einer Rechnungskorrektur
+um ein storniertes Ticket handeln. In diesem Fall werden negative
+Beträge ausgewiesen, da eine Rückzahlung an den Besteller beschrieben
+wird.
+
+Um den Gesamtbetrag einer Rechnung zu ermitteln, müssen die
+Rechnungszeilen aufaddiert werden.
