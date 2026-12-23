@@ -21,6 +21,9 @@ const MAX_AGE_MONTHS = 6;
 
 const TIME_ZONE = 'Europe/Berlin';
 
+/** Empfänger eines Eigenbelegs: der Verein selbst. */
+const SELF_RECEIPT_RECEIVER = 'FLC Frankfurter Leder Club e.V.';
+
 async function main(): Promise<void> {
   app.append(el('h1', {}, 'Mollie-Auszahlungsberichte holen'));
   const settings = await loadSettings();
@@ -126,8 +129,9 @@ async function main(): Promise<void> {
               ref_number: s.reference,
               is_draft: true,
               is_receipt: true,
-              kind: 'expense',
-              receiver: 'Mollie B.V.',
+              // Umbuchung zwischen eigenen Konten, daher als Eigenbeleg.
+              kind: 'selfIssuedReceipt',
+              receiver: SELF_RECEIPT_RECEIVER,
               total_price: amount,
               tax_rate: 0, // reine Auszahlung ohne Steuer
             },

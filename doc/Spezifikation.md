@@ -228,8 +228,9 @@ haben:
  - ref_number: die Nummer des Auszahlungsreports, z.B. 19598148.2612.04
  - is_draft: true
  - is_receipt: true
- - kind: "expense"
- - receiver: "Mollie B.V."
+ - kind: "selfIssuedReceipt" (Eigenbeleg, da es sich um eine Umbuchung
+   zwischen eigenen Konten handelt)
+ - receiver: "FLC Frankfurter Leder Club e.V."
  - total_price: der Gesamtbetrag
  - tax_rate: 0 (reine Auszahlung ohne Steuer)
 
