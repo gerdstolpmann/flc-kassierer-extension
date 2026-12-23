@@ -133,7 +133,10 @@ export class PretixClient {
 }
 
 function toInvoice(data: InvoiceData): PretixInvoice {
-  const lines = (data.lines ?? []).map((l) => ({ description: l.description ?? '', grossValue: l.gross_value ?? '0' }));
+  const lines = (data.lines ?? []).map((l) => ({
+    description: flattenLineBreaks(l.description ?? ''),
+    grossValue: l.gross_value ?? '0',
+  }));
   return {
     number: data.number,
     date: data.date,
@@ -144,6 +147,14 @@ function toInvoice(data: InvoiceData): PretixInvoice {
     lines,
     totalCents: lines.reduce((sum, l) => sum + toCents(l.grossValue), 0),
   };
+}
+
+/**
+ * pretix trennt mehrzeilige Texte in Rechnungszeilen mit `<br />`; easyVerein
+ * zeigt die Tags als Text an. Sie werden daher durch " | " ersetzt.
+ */
+export function flattenLineBreaks(text: string): string {
+  return text.replace(/\s*<br\s*\/?>\s*/gi, ' | ').trim();
 }
 
 /** Betrag als Text ("35.00", "-12.5") in Cent, ohne Rundungsfehler. */

@@ -491,7 +491,9 @@ danach bestätigt (is_draft auf false); der Beleg ist dann nicht mehr
 
 Die Zeilen der Rechnung werden aus pretix übernommen. Hierzu wird
 "title" auf den festen String "Position" gesetzt, und die "description"
-auf die "description", die von pretix kommt. Der quantity ist auf 1
+auf die "description", die von pretix kommt. pretix trennt darin
+mehrzeilige Texte mit `<br />`-Tags; diese werden durch " | " ersetzt, da
+easyVerein sie nicht darstellen kann. Der quantity ist auf 1
 gesetzt. unit_price ist der Bruttobetrag der Zeile aus pretix; ist der
 Gesamtbetrag negativ (Korrektur), werden alle Zeilen mit umgekehrtem
 Vorzeichen übernommen. So summieren sich die Zeilen genau zu total_price,
