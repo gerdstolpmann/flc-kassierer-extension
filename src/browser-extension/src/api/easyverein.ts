@@ -188,8 +188,8 @@ export class EasyVereinClient {
     return found;
   }
 
-  /** Lädt das Belegbild zu einer bestehenden Rechnung hoch. */
-  async uploadInvoiceFile(invoiceId: number, filename: string, pdf: Uint8Array): Promise<void> {
+  /** Lädt das Belegbild (Standard: PDF) zu einer bestehenden Rechnung hoch. */
+  async uploadInvoiceFile(invoiceId: number, filename: string, pdf: Uint8Array, contentType = 'application/pdf'): Promise<void> {
     await request({
       url: `${BASE_URL}/invoice/${invoiceId}`,
       method: 'PATCH',
@@ -202,7 +202,7 @@ export class EasyVereinClient {
           {
             name: INVOICE_FILE_FIELD,
             filename,
-            contentType: 'application/pdf',
+            contentType,
             base64: pdf.toBase64(),
           },
         ],
@@ -223,10 +223,10 @@ export class EasyVereinClient {
     });
   }
 
-  /** Rechnungsentwurf anlegen und PDF anhängen. Gibt die Rechnungs-ID zurück. */
-  async uploadExpenseDraft(draft: ExpenseDraft, filename: string, pdf: Uint8Array): Promise<number> {
+  /** Rechnungsentwurf anlegen und Beleg (Standard: PDF) anhängen. Gibt die Rechnungs-ID zurück. */
+  async uploadExpenseDraft(draft: ExpenseDraft, filename: string, pdf: Uint8Array, contentType?: string): Promise<number> {
     const id = await this.createExpenseDraft(draft);
-    await this.uploadInvoiceFile(id, filename, pdf);
+    await this.uploadInvoiceFile(id, filename, pdf, contentType);
     return id;
   }
 }

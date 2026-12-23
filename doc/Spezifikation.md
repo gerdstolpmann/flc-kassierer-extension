@@ -197,6 +197,42 @@ Nach erfolgreichem Hochladen wird die E-Mail mit dem Schlagwort für erledigte
 E-Mails markiert. Schlägt nur das Markieren fehl, wird das im Protokoll als
 Warnung vermerkt; der Auftrag läuft weiter.
 
+# Unterseite "Dateien hochladen"
+
+Mit dieser Unterseite werden Belege hochgeladen, die nicht per E-Mail
+kommen, z.B. Fotos oder PDFs aus WhatsApp.
+
+Falls kein easyVerein-Token in den Einstellungen konfiguriert ist, wird nur
+angezeigt, dass das easyVerein-Token fehlt.
+
+Eingabe des Auftrags: Dateien werden per Drag & Drop auf die Seite gezogen
+(die ganze Seite nimmt Dateien an; eine umrandete Fläche zeigt, wohin) oder
+über den Button "Dateien auswählen …" gewählt. Erlaubt sind PDF- und
+JPEG-Dateien (erkannt am Typ oder an der Endung .pdf, .jpg, .jpeg) bis
+20 MB. Andere, leere oder zu große Dateien werden mit einer Meldung
+ignoriert, ebenso Dateien, die schon in der Liste stehen.
+
+Die Dateien werden in einer Tabelle angezeigt, mit den Spalten:
+ - Datei (Dateiname)
+ - Größe
+ - Beschreibung: Eingabefeld, vorbelegt mit dem Dateinamen ohne Endung
+ - Empfänger: Eingabefeld, leer bedeutet "unbekannt"
+ - Status
+ - ein Button, der die Datei wieder aus der Liste entfernt
+
+Unter der Tabelle steht "Jetzt die Dateien als Rechnungsentwürfe nach
+easyVerein hochladen?" und dann der LOS-Button.
+
+Ausführung des Auftrags: Jede noch nicht hochgeladene Datei der Liste wird
+als eigener Rechnungsentwurf hochgeladen, wie bei "E-Mail-Rechnungen
+hochladen" (is_receipt true, kind "expense", is_draft true, total_price 0,
+gross true). receiver ist der eingegebene Empfänger (oder "unbekannt"),
+description die eingegebene Beschreibung. Das Belegbild wird mit seinem
+Typ (application/pdf bzw. image/jpeg) hochgeladen. Danach steht in der
+Spalte Status "✓ hochgeladen", und die Zeile kann nicht mehr geändert
+werden. Werden danach weitere Dateien hinzugefügt, wird der LOS-Button
+wieder freigegeben; ein weiterer Auftrag lädt nur die neuen Dateien hoch.
+
 # Unterseite "Mollie-Rechnungen holen"
 
 Diese Unterseite benötigt sowohl das Mollie-Token als auch das
