@@ -104,6 +104,7 @@ src/
     messages.ts           Nachrichtenformat Seite ↔ Worker
     settings.ts           Einstellungen in chrome.storage.local
     bookings.ts           Buchungstabelle in chrome.storage.local, CSV-Export
+    easyverein-cache.ts   Cache für Bankkonten, Buchungskonten, Projekte
   api/
     easyverein.ts         easyVerein-Client (Rechnungsentwürfe)
     mollie.ts             Mollie-Client (Rechnungen von Mollie)

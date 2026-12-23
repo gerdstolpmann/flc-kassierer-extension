@@ -62,6 +62,15 @@ kann geändert werden. Es können Zeilen gelöscht werden. Es können aber keine
 neuen Zeilen hinzukommen - dies ist nur über die anderen Unterseiten möglich.
 Ein Button "Alle löschen" leert die Tabelle nach einer Rückfrage.
 
+Bankkonten, Buchungskonten und Abteilungen/Projekte ändern sich selten,
+das Laden aus easyVerein dauert aber einige Sekunden. Sie werden daher im
+Speicher der Browser-Erweiterung zwischengespeichert (Cache). Beim ersten
+Aufruf werden sie aus easyVerein geladen und im Cache abgelegt; danach
+werden sie aus dem Cache genommen. Eine Meldung informiert darüber
+("Verwende Konten und Projekte aus dem Cache (Stand: <Datum, Uhrzeit>)").
+Ein Button "Cache aktualisieren" lädt die Daten neu aus easyVerein und baut
+die Seite neu auf.
+
 Die Buchungstabelle wird im Speicher der Browser-Erweiterung
 (chrome.storage.local) abgelegt und behält ihren Inhalt bis zum nächsten
 Aufruf, auch über einen Neustart des Browsers hinweg. Jede Änderung wird
