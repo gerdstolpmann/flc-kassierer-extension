@@ -437,14 +437,34 @@ einen Button "NACHSEHEN" zu klicken. Das Startdatum ist mit dem 1. Januar
 des laufenden Jahres vorbelegt. Gibt es die Veranstaltung in pretix nicht,
 wird eine Fehlermeldung angezeigt.
 
+Außerdem kann ein Buchungskonto angegeben werden:
+ - "nicht buchen"
+ - 42011 - Eintrittsgelder Ticket-Shop
+ - 42051 - Erlöse aus Veranstaltungen Ticket-Shop
+ - 40902 - Erlöse aus Verkauf Ticket-Shop
+
+Außerdem kann ein Projekt angegeben werden - dies ist aber optional.
+Die Liste wird von easyVerein bezogen (bzw. aus dem Cache). Wenn
+möglich, wird das Projekt automatisch aus dem Kurznamen bestimmt
+(dies kann aber vom Benutzer geändert werden):
+ - der Kurzname "ff-party" setzt das Projekt auf "FF"
+ - wenn der Kurzname mit "weihnacht" beginnt, ist das Projekt "WEIH"
+ - wenn der Kurzname mit "workshop" beginnt, ist das Projekt "WORK"
+
+Passt nichts davon, bleibt das Projekt initial leer.
+
+Außerdem kann die Sphäre angegeben werden.
+
 Nachdem auf NACHSEHEN geklickt worden ist, werden die Rechnungen zu
 den Tickets gesucht, die zu der Veranstaltung passen und ein
 Rechnungsdatum haben, das an oder nach dem Startdatum liegt. Außerdem
 wird geprüft, ob die Rechnung schon nach easyVerein hochgeladen worden
-ist (Suche nach der Rechnungsnummer in inv_number). Da pretix nicht nach
-Datum filtern kann, werden die Rechnungen nach Datum absteigend geholt; das
-Holen endet, sobald Rechnungen vor dem Startdatum kommen. Diese Rechnungen
-werden in einer Tabelle angezeigt. Die Spalten sind:
+ist (Suche nach der Rechnungsnummer in inv_number). Da pretix nicht
+nach Datum filtern kann, werden die Rechnungen nach Datum absteigend
+geholt; das Holen endet, sobald Rechnungen vor dem Startdatum
+kommen. Rechnungen, deren Bezahlung noch nicht abgeschlossen ist,
+werden stillschweigend ignoriert. Die so bestimmten Rechnungen werden
+in einer Tabelle angezeigt. Die Spalten sind:
  - Rechnungsnummer (T-...)
  - Rechnungsdatum
  - Bestellnummer (in pretix `order` genannt)
@@ -501,6 +521,56 @@ auch wenn eine Rechnung positive und negative Zeilen hat (z.B. Ticket und
 Rabatt). tax_rate ist 0 und gross true, wie bei der Rechnung. Steuern
 können unberücksichtigt bleiben.
 
-Buchungszeilen für die Buchungstabelle legt diese Unterseite (noch) nicht an;
-dafür ist ein Abgleich mit den Daten von Mollie vorgesehen, der in einer
-späteren Erweiterung spezifiziert wird.
+Wenn gebucht werden soll, wird so vorgegangen: Es wird der Mollie-Endpunkt
+"list balance transactions" verwendet, um alle Transaktionen einzulesen.
+Diese werden durchsucht, und Transaktionen der Typen "payment" und "refund"
+werden näher angeschaut. Die Verbindung zur Rechnung kann nur über die
+Bestellnummer hergestellt werden. Die Bestellnummer taucht im Feld
+context.paymentDescription auf, und zwar in der Form
+<kurzname>-<order>-P-<suffix> wobei der Kurzname wieder in Großbuchstaben
+angegeben ist (z.B. "Order FF-PARTY-RCVWZ-P-1"). (Der Suffix ist eine
+Zahl, die den Bezahlversuch anzeigt.)
+
+Es ist möglich, dass keine Transaktion gefunden wird, weil die Bezahlung
+noch nicht abgeschlossen ist. In diesem Fall soll die Rechnung nicht
+hochgeladen werden!
+
+Falls mehrere Transaktionen gefunden werden, wird mit einem Fehler
+abgebrochen.
+
+Aus dem Transaktionsdatensatz wird extrahiert:
+ - Die Transaktions-ID im Feld `id`
+ - Der Zeitstempel im Feld `createdAt`
+ - Der Zahlbetrag. Dieser ergibt sich aus der Summe von
+   initialAmount.value (ein Dezimalstring als JSON-String) und,
+   sofern vorhanden, deductionDetails.reservations.value (auch ein
+   String, der eine Dezimalzahl darstellt). Letzterer Betrag ist immer
+   negativ, wenn vorhanden, und stellt den zurückgehaltenen Anteil
+   dar (Hintergrund: bei Kreditkartenzahlungen wird ein Anteil erst
+   einige Monate später ausgezahlt.) Wenn der Typ "payment" ist,
+   ist der so erhaltene Zahlbetrag positiv. Beim Typ "refund" ist
+   der Zahlbetrag negativ.
+
+Falls der Zahlbetrag nicht plausibel ist, wird mit einem Fehler
+abgebrochen. Gründe:
+ - Es handelt sich um eine Rechnung und der Zahlbetrag ist negativ
+ - Es handelt sich um eine Rechnungskorrektur und der Zahlbetrag ist positiv
+ - Der Absolutwert des Zahlbetrages ist größer als in der Rechnung oder
+   der Rechnunngskorrektur angegeben
+
+Daraus wird eine neue Buchungszeile in der Buchungstabelle (Unterseite
+"Buchungen") angelegt:
+ - Datum: das Datum der Transaktion
+ - Bankkonto: "Mollie-Verrechnungskonto"
+ - Buchungskonto: im Auftrag angegeben
+ - Abteilung/Projekt: im Auftrag angegeben
+ - Sphäre: im Auftrag angegeben
+ - Transaktionsnummer: Die Transaktions-ID
+ - Verwendungszweck: "Bestellung <kurzname>-<order>". Falls ein Teilbetrag
+   zurückgehalten wurde, wird der Zweck ergänzt um: " - Teilzahlung, es
+   wurde € <betrag> zurückgehalten".
+ - Zahler/Empfänger: aus der Rechnung
+ - Betrag: der Zahlbetrag mit dem Vorzeichen wie in Mollie
+
+Weitere Buchungsfälle werden in einer weiteren Unterseite behandelt
+(werden).
