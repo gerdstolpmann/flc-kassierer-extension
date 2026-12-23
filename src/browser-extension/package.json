@@ -1,6 +1,6 @@
 {
   "name": "flc-kassierer-extension",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "private": true,
   "type": "module",
   "description": "Browser-Erweiterung mit Werkzeugen für den FLC-Kassierer",
