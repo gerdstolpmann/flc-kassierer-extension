@@ -161,7 +161,7 @@ Es wird ein Eigenbeleg in easyVerein als Entwurf angelegt.
  - inv_number: die abgeleitete Rechnungsnummer mit angehängtem String "-TAX"
  - is_draft: true
  - is_receipt: false
- - kind: "selfissuedreceipt"
+ - kind: "selfIssuedReceipt" (camelCase, anders als "expense")
  - total_price: siehe unten
  - tax_rate: 0 (keine Umsatzsteuer auf Umsatzsteuer)
  - receiver: bleibt offen; easyVerein setzt für einen Eigenbeleg den

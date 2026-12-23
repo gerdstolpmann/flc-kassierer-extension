@@ -160,7 +160,7 @@ async function main(): Promise<void> {
                 inv_number: vatNumber,
                 is_draft: true,
                 is_receipt: false,
-                kind: 'selfissuedreceipt',
+                kind: 'selfIssuedReceipt',
                 // Ohne receiver: Ein Eigenbeleg ist an den Verein selbst
                 // gerichtet, easyVerein setzt den Vereinsnamen ein.
                 tax_rate: 0, // keine Umsatzsteuer auf die Umsatzsteuer
