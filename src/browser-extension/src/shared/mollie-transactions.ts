@@ -33,8 +33,14 @@ async function save(data: StoredTransactions): Promise<void> {
   await chrome.storage.local.set({ [STORAGE_KEY]: { ...data, updatedAt: new Date().toISOString() } });
 }
 
+/** Gespeicherte Transaktionen ohne Aktualisierung (neueste zuerst). */
+export async function loadMollieTransactions(): Promise<{ transactions: MollieBalanceTransaction[]; updatedAt: string }> {
+  const { transactions, updatedAt } = await load();
+  return { transactions, updatedAt };
+}
+
 /** Wie weit die gespeicherte Historie zurückreicht. */
-const HISTORY_DAYS = 365;
+export const HISTORY_DAYS = 365;
 
 /**
  * Bringt die gespeicherten Transaktionen auf den neuesten Stand und gibt

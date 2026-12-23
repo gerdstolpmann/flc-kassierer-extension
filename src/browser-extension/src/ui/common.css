@@ -121,3 +121,7 @@ input.invalid, select.invalid { color: var(--error); border-color: var(--error);
 .error-text { color: var(--error); }
 [hidden] { display: none !important; }
 .warning-text { color: var(--warn); }
+
+dialog.json-overlay { max-width: min(60rem, 90vw); max-height: 85vh; padding: 1rem 1.25rem; border: 1px solid var(--border, #ccc); border-radius: 8px; }
+dialog.json-overlay::backdrop { background: rgb(0 0 0 / 0.4); }
+dialog.json-overlay pre { max-height: 65vh; overflow: auto; background: #f6f8fa; padding: 0.75rem; font-size: 0.85rem; }
