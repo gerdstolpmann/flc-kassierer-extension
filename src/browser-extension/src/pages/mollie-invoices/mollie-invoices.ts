@@ -173,6 +173,8 @@ async function main(): Promise<void> {
               [
                 {
                   title: `${VAT_RATE_PERCENT}% Umsatzsteuer des in der Rechnung ${inv.invoiceNumber} ausgewiesenen Betrags`,
+                  // Rechenweg, z.B. "19% von €19,11 in der Mollie-Rechnung"
+                  description: `${VAT_RATE_PERCENT}% von €${formatDecimal(Number(inv.grossAmount))} in der Mollie-Rechnung`,
                   quantity: 1,
                   unit_price: vat,
                   tax_rate: 0,
@@ -215,6 +217,11 @@ function vatAmount(amount: string): number {
   const cents = Number(m[2]) * 100 + Number((m[3] ?? '').padEnd(2, '0'));
   const vatCents = Math.round((cents * VAT_RATE_PERCENT) / 100);
   return ((m[1] ? -1 : 1) * vatCents) / 100;
+}
+
+/** Betrag mit zwei Nachkommastellen in deutscher Schreibweise, z.B. "1.234,56". */
+function formatDecimal(value: number): string {
+  return value.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 function formatEuro(value: number): string {

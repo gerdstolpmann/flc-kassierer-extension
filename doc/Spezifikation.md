@@ -172,6 +172,7 @@ kaufmännisch auf Cent gerundet, d.h. total_price wird auf diesen Wert gesetzt.
 
 Außerdem wird eine Zeile zum Beleg hinzugefügt: 
 "19% Umsatzsteuer des in der Rechnung <abgeleitete Rechnungsnummer>
-ausgewiesenen Betrags" (Menge 1, Einzelpreis = Betrag des Belegs,
-Steuersatz 0, gross true). Wie bei den Mollie-Rechnungen wird der Beleg
+ausgewiesenen Betrags" als title und dem Rechenweg als description, z.B.
+"19% von €19,11 in der Mollie-Rechnung" (Menge 1, Einzelpreis = Betrag des
+Belegs, Steuersatz 0, gross true). Wie bei den Mollie-Rechnungen wird der Beleg
 zusammen mit der Zeile über invoice/create-invoice angelegt.
