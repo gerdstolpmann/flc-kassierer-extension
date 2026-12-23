@@ -1,4 +1,4 @@
-import { EasyVereinClient } from '../../api/easyverein';
+import { EasyVereinClient, SELF_RECEIPT_RECEIVER } from '../../api/easyverein';
 import { MollieClient, type MollieInvoice } from '../../api/mollie';
 import { loadSettings } from '../../shared/settings';
 import { byId, el } from '../../ui/dom';
@@ -11,9 +11,6 @@ const app = byId('app');
 
 /** Rechnungen, die älter sind, werden nicht angezeigt. */
 const MAX_AGE_MONTHS = 6;
-
-/** Empfänger der Eigenbelege: der Verein selbst. */
-const SELF_RECEIPT_RECEIVER = 'FLC Frankfurter Leder Club e.V.';
 
 /** Steuersatz für die Umsatzsteuer nach §13b UStG (Prozent). */
 const VAT_RATE_PERCENT = 19;

@@ -1,4 +1,4 @@
-import { EasyVereinClient } from '../../api/easyverein';
+import { EasyVereinClient, SELF_RECEIPT_RECEIVER } from '../../api/easyverein';
 import { MollieClient, type MollieSettlement } from '../../api/mollie';
 import { loadSettings } from '../../shared/settings';
 import { byId, el } from '../../ui/dom';
@@ -126,8 +126,9 @@ async function main(): Promise<void> {
               ref_number: s.reference,
               is_draft: true,
               is_receipt: true,
-              kind: 'expense',
-              receiver: 'Mollie B.V.',
+              // Umbuchung zwischen eigenen Konten, daher als Eigenbeleg.
+              kind: 'selfIssuedReceipt',
+              receiver: SELF_RECEIPT_RECEIVER,
               total_price: amount,
               tax_rate: 0, // reine Auszahlung ohne Steuer
             },
