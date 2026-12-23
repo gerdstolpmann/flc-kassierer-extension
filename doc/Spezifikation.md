@@ -164,10 +164,14 @@ Es wird ein Eigenbeleg in easyVerein als Entwurf angelegt.
  - kind: "selfissuedreceipt"
  - total_price: siehe unten
  - tax_rate: 0 (keine Umsatzsteuer auf Umsatzsteuer)
- 
+ - receiver: "Mollie B.V." (die API verlangt einen nicht leeren Empfänger
+   oder eine verknüpfte Adresse)
+
 Der Betrag des Belegs ist 19% des in der Mollie-Rechnung ausgewiesenen Betrags,
-d.h. total_price wird auf diesen Wert gesetzt.
+kaufmännisch auf Cent gerundet, d.h. total_price wird auf diesen Wert gesetzt.
 
 Außerdem wird eine Zeile zum Beleg hinzugefügt: 
-"19% Umsatzsteuer des in der Rechnung <ableleitete Rechnungsnummer>
-ausgewiesenen Betrags".
+"19% Umsatzsteuer des in der Rechnung <abgeleitete Rechnungsnummer>
+ausgewiesenen Betrags" (Menge 1, Einzelpreis = Betrag des Belegs,
+Steuersatz 0, gross true). Wie bei den Mollie-Rechnungen wird der Beleg
+zusammen mit der Zeile über invoice/create-invoice angelegt.

@@ -12,6 +12,9 @@ const app = byId('app');
 /** Rechnungen, die älter sind, werden nicht angezeigt. */
 const MAX_AGE_MONTHS = 6;
 
+/** Steuersatz für die Umsatzsteuer nach §13b UStG (Prozent). */
+const VAT_RATE_PERCENT = 19;
+
 async function main(): Promise<void> {
   app.append(el('h1', {}, 'Mollie-Rechnungen holen'));
   const settings = await loadSettings();
@@ -101,7 +104,14 @@ async function main(): Promise<void> {
     app.append(el('p', { class: 'notice error' }, `Der Abgleich mit easyVerein ist fehlgeschlagen: ${checkFailed}`));
   }
 
-  const taskContainer = el('div');
+  // Zusatzfunktion: Eigenbeleg über die Umsatzsteuer nach §13b UStG (Mollie
+  // sitzt in den Niederlanden, die Steuer schuldet der Verein).
+  const withVat = el('input', { type: 'checkbox', id: 'with-vat' });
+  const taskContainer = el(
+    'div',
+    {},
+    el('p', {}, el('label', {}, withVat, ` Zusätzlich Eigenbeleg über ${VAT_RATE_PERCENT} % Umsatzsteuer nach §13b UStG anlegen`)),
+  );
   app.append(el('p', {}, 'Jetzt ausgewählte Rechnungen nach easyVerein hochladen?'), taskContainer);
 
   createTask({
@@ -138,6 +148,36 @@ async function main(): Promise<void> {
           log.info(`${label}: lade PDF nach easyVerein hoch …`);
           await easyVerein.uploadInvoiceFile(id, `${inv.invoiceNumber}.pdf`, pdf);
           log.info(`${label}: als Rechnungsentwurf ${id} angelegt.`);
+          if (withVat.checked) {
+            const vat = vatAmount(inv.grossAmount);
+            const vatNumber = `${inv.invoiceNumber}-TAX`;
+            log.info(`${label}: lege Eigenbeleg ${vatNumber} über ${formatEuro(vat)} Umsatzsteuer an …`);
+            const vatId = await easyVerein.createInvoiceWithItems(
+              {
+                date: inv.issuedAt,
+                description: 'Umsatzsteuer nach §13b Umsatzsteuergesetz',
+                gross: true,
+                inv_number: vatNumber,
+                is_draft: true,
+                is_receipt: false,
+                kind: 'selfissuedreceipt',
+                // Die API verlangt einen Empfänger (oder eine verknüpfte Adresse).
+                receiver: 'Mollie B.V.',
+                tax_rate: 0, // keine Umsatzsteuer auf die Umsatzsteuer
+                total_price: vat,
+              },
+              [
+                {
+                  title: `${VAT_RATE_PERCENT}% Umsatzsteuer des in der Rechnung ${inv.invoiceNumber} ausgewiesenen Betrags`,
+                  quantity: 1,
+                  unit_price: vat,
+                  tax_rate: 0,
+                  gross: true,
+                },
+              ],
+            );
+            log.info(`${label}: Eigenbeleg ${vatNumber} als Entwurf ${vatId} angelegt.`);
+          }
         } catch (err) {
           throw new Error(`${label}: ${errorText(err)}`);
         }
@@ -158,6 +198,23 @@ function monthsAgo(months: number): string {
 function formatDate(iso: string): string {
   const [y, m, d] = iso.split('-');
   return y && m && d ? `${d}.${m}.${y}` : iso;
+}
+
+/**
+ * Umsatzsteuer auf einen Betrag (Dezimalzahl als Text, z.B. "12.34"),
+ * kaufmännisch auf Cent gerundet. Gerechnet wird in Cent, um
+ * Rundungsfehler von Gleitkommazahlen zu vermeiden.
+ */
+function vatAmount(amount: string): number {
+  const m = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(amount.trim());
+  if (!m) throw new Error(`Ungültiger Betrag: ${amount}`);
+  const cents = Number(m[2]) * 100 + Number((m[3] ?? '').padEnd(2, '0'));
+  const vatCents = Math.round((cents * VAT_RATE_PERCENT) / 100);
+  return ((m[1] ? -1 : 1) * vatCents) / 100;
+}
+
+function formatEuro(value: number): string {
+  return value.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
 }
 
 function formatAmount(inv: MollieInvoice): string {
