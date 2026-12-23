@@ -46,6 +46,82 @@ Der Auftrag kann dann korrigiert werden.
 Die Unterseiten sollen ein einheitliches Design haben, und durch
 eine gemeinsame CSS-Datei gestaltet werden.
 
+# Unterseite "Buchungen"
+
+Für diese Unterseite ist kein weiteres Token notwendig.
+
+Diese Seite dient dazu, Buchungsdaten vorzubereiten und als CSV-Datei
+bereitzustellen. Die weiteren Unterseiten befüllen die Buchungen soweit
+spezifiziert. Es gibt dann hier eine Möglichkeit, die CSV-Datei abzuholen,
+so dass man diese händisch nach easyVerein hochladen kann.
+
+Die Buchungstabelle wird auf dieser Unterseite angezeigt. Der Tabelleninhalt
+kann geändert werden. Es können Zeilen gelöscht werden. Es können aber keine
+neuen Zeilen hinzukommen - dies ist nur über die anderen Unterseiten möglich.
+
+Die Spalten sind wie folgt:
+ - Datum
+ - Bankkonto-Name
+ - Buchungskonto: SKR-42-Kontonummer (fünfstellig)
+ - Abteilung/Projekt
+ - Sphäre
+ - Betrag
+ - Transaktionsnummer
+ - Verwensdungszweck
+ - Zahler/Empfänger
+
+Die möglichlichen Bankkonto-Namen können von easyVerein über die
+bank-account-API bezogen werden (siehe API-Anmerkungen). Der Bankkonto-Name
+wird in der Tabelle als Dropdown angezeigt.
+
+Das Buchungskonto kann als fünfstellige Nummer eingegeben werden.
+Bei Hover wird der Name des Kontos angezeigt. Die Kontonamen können von
+easyVerein über die billing-account-API bezogen werden. Da es sehr viele
+Konten gibt, wird die Auswahl nicht als Dropdown angeboten. Will der Benutzer
+ändern, muss die neue fünfstellige Nummer eingegeben werden. Sollte ein
+Buchungskonto nicht in easyVerein existieren, soll die Nummer rot
+dargestellt werden, und bei Hover soll "Konto existiert nicht" erscheinen.
+
+Abteilung/Projekt wird nur als Kurzname angezeigt. Die möglichen
+Abteilungen/Projekte können von easyVerein über die booking-project-API
+bezogen werden. Abteilung/Projekt wird in der Tabelle als Dropdown angezeigt.
+
+Spären gibt es nur zwei: "Ideeller Bereich" und "Wirtschaftlicher
+Geschäftsbetrieb". Diese sollen als Dropdown mit Label "Ideell" und
+"Geschäft" angezeigt werden.
+
+Nachdem auf "LOS" geklickt wird:
+
+Der CSV-Export erfolgt pro Bankkonto-Name. Zum Beispiel wird für das
+Konto "Mollie" ein Export "Mollie.csv" erzeugt und zum Download angeboten.
+Für jedes in der Tabelle vorkommendes Bankkonto wird ein Download-Link
+angezeigt.
+
+Die CSV-Dateien sollen folgendes Format haben:
+ - als Feldtrenner wird das Semikolon verwendet
+ - Zeilenende ist ein enfacher Linefeed, nicht CRLF
+ - Die erste Zeile definiert die Spalten, die in den weiteren Zeilen befüllt werden
+ - Die Spalten sind:
+   * Datum
+   * Transaktionsnummer
+   * Betrag
+   * Verwendungszweck
+   * Zahler / Empfänger
+   * IBAN des Gegenkontos
+   * BIC des Gegenkontos
+   * Buchungskonto
+   * Abteilung / Projekt
+   * SKR 42 Sphäre
+ - Das Bankkonto erscheint nicht, da ja für jedes Bankkonto eine eigene
+   CSV-Datei exportiert wird.
+ - Datum im ISO-Format <jahr>-<monat>-<tag>
+ - Betrag mit Komma also Dezimalseparator
+ - "IBAN des Gegenkontos": wird nicht befüllt (Leerstring)
+ - "BIC des Gegenkontos": wird nicht befüllt (Leerstring)
+ - Abteilung/Projekt: dies ist der Kurzname
+ - SKR 42 Sphäre: entweder "Ideeller Bereich" oder "Wirtschaftlicher Geschäftsbetrieb"
+
+
 # Unterseite "E-Mail-Rechnungen hochladen"
 
 Eingabe des Auftrags:
