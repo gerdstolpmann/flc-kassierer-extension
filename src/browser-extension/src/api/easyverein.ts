@@ -69,6 +69,34 @@ export class EasyVereinClient {
   }
 
   /**
+   * Legt eine Rechnung zusammen mit ihren Positionen in einem Request an
+   * (Endpunkt invoice/create-invoice) und gibt die ID zurück.
+   *
+   * easyVerein zeigt als Betrag die Summe der Positionen an; ein total_price
+   * ohne Positionen erscheint dort als 0. Steuersatz und gross müssen bei
+   * Rechnung und Positionen übereinstimmen.
+   */
+  async createInvoiceWithItems(
+    fields: Record<string, unknown>,
+    items: Record<string, unknown>[],
+  ): Promise<number> {
+    const res = await request({
+      url: `${BASE_URL}/invoice/create-invoice`,
+      method: 'POST',
+      headers: this.headers(),
+      body: { kind: 'json', value: { ...fields, invoice_items: items } },
+    });
+    const id = (res.body as { id?: unknown } | null)?.id;
+    if (res.status !== 201 || typeof id !== 'number') {
+      throw new Error(
+        `Unerwartete Antwort beim Anlegen der Rechnung (HTTP ${res.status}): ` +
+          JSON.stringify(res.body),
+      );
+    }
+    return id;
+  }
+
+  /**
    * Prüft, welche der Rechnungsnummern in easyVerein bereits vorkommen.
    * Gefiltert wird serverseitig nach inv_number; das Ergebnis wird zusätzlich
    * verglichen, damit ein nicht unterstützter Filter keine Treffer vortäuscht.
