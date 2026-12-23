@@ -12,6 +12,9 @@ const app = byId('app');
 /** Rechnungen, die älter sind, werden nicht angezeigt. */
 const MAX_AGE_MONTHS = 6;
 
+/** Empfänger der Eigenbelege: der Verein selbst. */
+const SELF_RECEIPT_RECEIVER = 'FLC Frankfurter Leder Club e.V.';
+
 /** Steuersatz für die Umsatzsteuer nach §13b UStG (Prozent). */
 const VAT_RATE_PERCENT = 19;
 
@@ -161,8 +164,9 @@ async function main(): Promise<void> {
                 is_draft: true,
                 is_receipt: false,
                 kind: 'selfIssuedReceipt',
-                // Ohne receiver: Ein Eigenbeleg ist an den Verein selbst
-                // gerichtet, easyVerein setzt den Vereinsnamen ein.
+                // Ein Eigenbeleg ist an den Verein selbst gerichtet; die API
+                // verlangt den Empfänger trotzdem.
+                receiver: SELF_RECEIPT_RECEIVER,
                 tax_rate: 0, // keine Umsatzsteuer auf die Umsatzsteuer
                 total_price: vat,
               },
