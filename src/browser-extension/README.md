@@ -126,7 +126,7 @@ src/
     mollie-invoices/      Unterseite „Mollie-Rechnungen holen“
     mollie-settlements/   Unterseite „Mollie-Auszahlungsberichte holen“
     pretix-tickets/       Unterseite „Tickets holen“
-    mollie-reconcile/     Unterseite „Abgleich Mollie“
+    mollie-reconcile/     Unterseite „Abgleich Mollie“ (mit freigegebenen Rücklagen)
 ```
 
 ### Web-Requests und CORS

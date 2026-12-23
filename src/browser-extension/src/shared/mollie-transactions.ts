@@ -9,6 +9,7 @@
  * der ältesten gespeicherten Transaktion fortgesetzt.
  */
 import type { MollieBalanceTransaction, MollieClient } from '../api/mollie';
+import type { Sphere } from './bookings';
 
 const STORAGE_KEY = 'mollieTransactions';
 const BOOKED_KEY = 'mollieBookedTransactions';
@@ -133,6 +134,22 @@ export interface BookedTransaction {
   invoice: string;
   /** Datum der Buchung (YYYY-MM-DD, leer, wenn unbekannt). */
   bookedAt: string;
+  /** Angaben der Buchungszeile, um später freigegebene Rücklagen gleich zu buchen. */
+  booking?: BookingDetails;
+}
+
+/** Angaben einer Buchungszeile, die für Folgebuchungen gebraucht werden. */
+export interface BookingDetails {
+  billingAccount: string;
+  project: string;
+  sphere: Sphere;
+  /** Verwendungszweck ohne Zusätze, z.B. "Bestellung FF-PARTY-RCVWZ". */
+  purpose: string;
+  counterparty: string;
+  /** Mollie-Zahlung (context.paymentId, tr_…). */
+  paymentId: string;
+  /** Zurückgehaltener Betrag in Cent (≥ 0). */
+  reservedCents: number;
 }
 
 /** Transaktionen, für die schon eine Buchungszeile angelegt wurde. */
@@ -151,9 +168,13 @@ async function saveBookedTransactions(booked: Map<string, BookedTransaction>): P
 }
 
 /** Merkt sich eine Transaktion als gebucht (für die Rechnung `invoice`). */
-export async function markTransactionBooked(id: string, invoice: string): Promise<void> {
+export async function markTransactionBooked(id: string, invoice: string, booking?: BookingDetails): Promise<void> {
   const booked = await loadBookedTransactions();
-  booked.set(id, { invoice, bookedAt: new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Berlin' }) });
+  booked.set(id, {
+    invoice,
+    bookedAt: new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Berlin' }),
+    ...(booking ? { booking } : {}),
+  });
   await saveBookedTransactions(booked);
 }
 
