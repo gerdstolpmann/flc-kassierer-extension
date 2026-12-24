@@ -300,3 +300,9 @@ Beispiel (gekürzt):
 
 Quelle: https://docs.mollie.com/reference/list-balance-transactions und
 https://docs.mollie.com/reference/pagination
+
+## SumUp-Sales-API
+
+Docs:
+ - https://developer.sumup.com/resources/sales-api-guide/
+ - https://developer.sumup.com/api/sales/list/

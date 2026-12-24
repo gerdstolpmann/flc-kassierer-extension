@@ -766,3 +766,99 @@ je eine Buchungszeile an:
 Danach gilt die Freigabe als gebucht und erscheint nicht mehr. Wird ihre
 Buchungszeile auf der Unterseite "Buchungen" einzeln gelöscht, gilt sie
 wieder als ungebucht (wie bei "Tickets holen").
+
+# Unterseite "SumUp-Umsätze"
+
+Für diese Unterseite wird das easyVerein- und das SumUp-Token benötigt.
+
+Diese Seite ermittelt mittels der SumUp-Sales-API die Umsätze und
+schlägt Buchhaltungszeilen vor, die noch vom Benutzer interaktiv
+geändert werden können. Außerdem werden Rechnungen vorbereitet.
+
+Der Benutzer kann ein Startdatum eingeben, und dann auf den
+"NACHSEHEN"-Button klicken. Daraufhin werden alle Umsätze von
+SumUp abgerufen, aggregiert und editierbar in einer Tabelle
+dargestellt. Details siehe unten.
+
+Unter der Tabelle steht der "LOS"-Button. Wenn dieser geklickt wird,
+werden aus der Umsatztabelle Rechnungsentwürfe und Buchungszeilen erzeugt.
+Details siehe unten.
+
+Die Umsätze werden wie folgt aggregiert:
+ - alle Umsätze mit freier Eingabe des Produkttextes werden einzeln
+   dargestellt. (In der SumUp-Sales-API haben diese items den Typ
+   "CUSTOM".)
+ - alle Umsätze aus dem Katalog werden pro Produkt und Tag aggregiert.
+   (In der SumUp-Sales-Api haben diese items den Typ "CATALOG".)
+   Dies heißt, dass für jedes Produkt, das an einem Tag verkauft
+   wurde, alle Beträge addiert werden. Man sieht also, dass ein
+   bestimmtes Produkt an einem Tag N mal verkauft wurde. Es kann davon
+   ausgegangen werden, dass sich der Preis des Produkts an einem Tag
+   nicht ändert.
+ - Rückbuchungen und Chargebacks können ignoriert werden. Es soll aber
+   unterhalb der Tabelle eine Warnung angegeben werden, wenn diese
+   Umsätze vorhanden sind.
+
+Das Ergebnis der Aggregation wird dann in einer Tabelle dargestellt.
+Diese hat die Spalten:
+ - Datum
+ - Buchungstext: aus Produktname oder freiem Produkttext (SumUp-Feld `name`)
+ - Quantität
+ - Einzelpreis
+ - Gesamtpreis
+ - Buchungskonto. Es werden folgende Konten zur Auswahl angeboten:
+    * 40000 - "Echte Mitgliedsbeiträge"
+    * 40500 - "Geldzuwendungen ohne Zuwendungsbestätigung"
+    * 40901 - "Erlöse aus Verkauf"
+    * 42050 - "Erlöse aus Veranstaltungen"
+    * 48300 - "Sonstige betriebliche Erträge"
+ - Projekt (kann leer sein)
+ - Sphäre
+   (bei 40000 und 40500 auf "Ideeller Bereich" vorbelegt, sonst auf
+   "Wirtschaftlicher Geschäftsbetrieb")
+
+Hiervon sollen der Buchungstext, das Buchungskonto, das Projekt und
+die Sphäre editierbar sein.
+
+Zeilen dieser Tabelle sollen gelöscht werden können.
+
+Für das folgende wird eine Referenznummer benötigt, die Rechnungen
+und Buchungen verbindet. Diese hat den Aufbau "SumUp-<hash>", wobei
+in den Hash einfließen:
+ - Buchungstag
+ - Quantität
+ - Buchungstext
+
+Der Hash soll 12 alphanumerische Zeichen enthalten (nur Großbuchstaben).
+
+Umsetzung in easyVerein-Rechnungsentwürfe: Für jede Zeile aus der Umsatztabelle
+wird ein Rechnungsentwurf erzeugt:
+ - date: Das Datum des Umsatzes
+ - description: "POS-Umsatz <quantity> x <buchungstext>"
+ - gross: true
+ - inv_number: bleibt leer
+ - is_draft: true
+ - is_receipt: false
+ - kind: "revenue"
+ - receiver: "Anoynme Kartenzahlung"
+ - ref_number: berechnete Referenznummer
+ - total_price: der aggregierte Betrag des Umsatzes
+ - tax_rate: 0 (keine Steuerberechnung)
+
+Die Rechnungsentwürfe haben auch Zeilen. Jedes Sale-Item, das in den
+aggregierten Umsatz eingeflossen ist, soll in eine Rechnungszeile umgesetzt
+werden:
+ - Einzelbetrag, Quantität und Gesamtbetrag: aus dem Umsatz
+ - title: "POS-Umsatz <buchungstext>"
+ - description: "Verkauf SumUp <sales-ID>" (damit rückverfolgbar)
+
+Umsetzung in Buchungszeilen:
+ - Datum: das Datum von SumUp
+ - Bankkonto: "SumUp-Verrechnungskonto"
+ - Buchungskonto: aus Umsatztabelle
+ - Abteilung/Projekt: aus Umsatztabelle
+ - Sphäre: aus Umsatztabelle
+ - Transaktionsnummer: bleibt leer
+ - Verwendungszweck: "POS-Umsatz <quantity> x <buchungstext> <referenznummer>"
+ - Zahler/Empfänger: "Anoynme Kartenzahlung"
+ - Betrag: der aggregierte Betrag des Umsatzes
