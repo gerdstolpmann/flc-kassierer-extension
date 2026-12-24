@@ -290,6 +290,34 @@ Belegs anzupassen.
 
 1. Fall: Eine Rechnung wird erkannt:
 
+Um die Details zu ermitteln, wird die payouts-API von SumUp aufgerufen.
+Der Betrag der Rechnung wird erhalten, indem die `fee`-Felder im
+betreffenden Monat zusammengezählt werden.
+
+Damit können diese Details im Beleg für easyVerein ausgefüllt werden:
+ - date: Das Datum der E-Mail
+ - description: "Transaktionsgebühren SumUp <jahr>-<monat>"
+ - gross: true
+ - inv_number: "SumUpInvoice-<jahr>-<monat>"
+ - ref_number: leer lassen
+ - is_draft: true
+ - is_receipt: true
+ - kind: "expense"
+ - receiver: "SumUp Limited"
+ - total_price: die Summe der Gebühren
+ - tax_rate: 0 (SumUp berechnet keine Umsatzsteuer)
+
+Außerdem soll eine Buchungszeile erstellt werden:
+ - Datum: das Datum der E-Mail
+ - Bankkonto: "SumUp-Verrechnungskonto"
+ - Buchungskonto: 68550 (Nebenkosten des Geldverkehrs)
+ - Abteilung/Projekt: AVV
+ - Sphäre: Ideeller Bereich
+ - Transaktionsnummer: leer lassen
+ - Verwendungszweck: "Rechnung SumUpInvoice-<jahr>-<monat>"
+ - Zahler/Empfänger: "SumUp Limited"
+ - Betrag: die Summe der Gebühren
+
 2. Fall: Ein Auszahlungsbericht wird erkannt:
 
 Für Auszahlungen kann easyVerein bereits selbst Buchungszeilen für das
@@ -321,7 +349,7 @@ Damit ergibt sich folgender Beleg für easyVerein:
  - kind: "revenue"
  - receiver: "Umbuchung"
  - total_price: der Gesamt-Auszahlbetrag
- - tax_rate: 0 (Mollie berechnet keine Umsatzsteuer, Reverse Charge)
+ - tax_rate: 0 (SumUp berechnet keine Umsatzsteuer)
 
 Anmerkung zu `total_price`:
 Der Beleg soll mit einem Betrag versehen werden, der dem Gesamt-
@@ -334,11 +362,11 @@ Für jede Auszahlung wird nach LOS eine Buchungszeile wie
 folgt erzeugt:
  - Datum: das Datum der Auszahlung
  - Bankkonto: "SumUp-Verrechnungskonto"
- - Buchungskonto: 68550 (Nebenkosten des Geldverkehrs)
- - Abteilung/Projekt: AVV
+ - Buchungskonto: 13720 (Geldtransit)
+ - Abteilung/Projekt: leer lassen
  - Sphäre: Vermögensverwaltung
- - Transaktionsnummer: der "transaction_code" vonn SumUp
- - Verwendungszweck: "Auszahlung SumUp-<jahr>-<monat>"
+ - Transaktionsnummer: der "transaction_code" von SumUp
+ - Verwendungszweck: "Auszahlung SumUpPayout-<jahr>-<monat>"
  - Zahler/Empfänger: "Umbuchung"
  - Betrag: der Gesamt-Auszahlungsbetrag
 
@@ -350,13 +378,13 @@ Damit wird folgender easyVerein-Beleg erzeugt:
  - description: fest "Auszahlung auf Girokonto"
  - gross: true
  - inv_number: leer lassen
- - ref_number: "SumUp-<jahr><monat>"
+ - ref_number: "SumUpPayout-<jahr><monat>"
  - is_draft: true
  - is_receipt: true
  - kind: "expense"
  - receiver: "Umbuchung"
  - total_price: der Gesamt-Auszahlbetrag
- - tax_rate: 0 (Mollie berechnet keine Umsatzsteuer, Reverse Charge)
+ - tax_rate: 0 (SumUp berechnet keine Umsatzsteuer)
 
 
 # Unterseite "Dateien hochladen"
