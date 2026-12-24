@@ -1,9 +1,10 @@
 /**
- * Client für die Sales-API von SumUp (siehe doc/API-Anmerkungen.md).
+ * Client für die Sales- und Payouts-API von SumUp (siehe doc/API-Anmerkungen.md).
  *
  * Feldnamen abgeglichen mit der offiziellen OpenAPI-Beschreibung
- * (https://github.com/sumup/sumup-openapi, Pfade /v1.0/merchants/{merchant_code}/sales…).
- * Der API-Schlüssel braucht die Berechtigung "sales.read".
+ * (https://github.com/sumup/sumup-openapi, Pfade /v1.0/merchants/{merchant_code}/sales…
+ * und …/payouts). Der API-Schlüssel braucht die Berechtigungen "sales.read"
+ * (Umsätze) bzw. "payouts.read" (Auszahlungen).
  */
 import { HttpError, request } from '../shared/http';
 import type { HttpRequest, HttpResponse } from '../shared/messages';
@@ -64,6 +65,23 @@ export interface SaleSearchItem {
   created_at: string;
   closed_at: string;
   name?: string;
+}
+
+/** Auszahlung oder Abzug (GET …/payouts). Beträge in Euro (Hauptwährungseinheit). */
+export interface Payout {
+  id: number;
+  /** PAYOUT oder ein Abzug (CHARGE_BACK_DEDUCTION, REFUND_DEDUCTION, …). */
+  type: string;
+  amount: number;
+  /** Datum der Auszahlung, YYYY-MM-DD. */
+  date: string;
+  currency: string;
+  fee: number;
+  /** SUCCESSFUL oder FAILED. */
+  status: string;
+  /** Text, der auch im Buchungstext des Girokontos steht (enthält "PID<nummer>"). */
+  reference: string;
+  transaction_code: string;
 }
 
 export class SumUpClient {
@@ -162,6 +180,14 @@ export class SumUpClient {
     return ids.map((id) => found.get(id)!);
   }
 
+  /** Auszahlungen und Abzüge mit Auszahlungsdatum von `start` bis `end` (jeweils YYYY-MM-DD, einschließlich). */
+  async listPayouts(start: string, end: string): Promise<Payout[]> {
+    const query = new URLSearchParams({ start_date: start, end_date: end, format: 'json', limit: '9999', order: 'asc' });
+    const res = await this.send({ url: this.url(`payouts?${query}`) });
+    if (!Array.isArray(res.body)) throw new Error(`Unerwartete Antwort von SumUp: ${JSON.stringify(res.body).slice(0, 300)}`);
+    return res.body as Payout[];
+  }
+
   /** Führt den Request aus; bei HTTP 429 wird gewartet und wiederholt. */
   private async send(req: Omit<HttpRequest, 'headers'>): Promise<HttpResponse> {
     for (let attempt = 0; ; attempt++) {
@@ -180,7 +206,7 @@ export class SumUpClient {
       }
       if (res.status === 403) {
         throw new HttpError(
-          'SumUp verweigert den Zugriff (HTTP 403). Das Token braucht die Berechtigung „sales.read“, und der Merchant-Code in den Einstellungen muss zum Token passen.',
+          'SumUp verweigert den Zugriff (HTTP 403). Das Token braucht die Berechtigungen „sales.read“ und „payouts.read“, und der Merchant-Code in den Einstellungen muss zum Token passen.',
           res,
         );
       }
