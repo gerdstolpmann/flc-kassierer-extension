@@ -125,6 +125,7 @@ src/
     index.html            Startseite
     settings/             Unterseite „Einstellungen“
     email-invoices/       Unterseite „E-Mail-Rechnungen hochladen“
+    file-upload/          Unterseite „Dateien hochladen“ (PDF/JPEG per Drag & Drop)
     bookings/             Unterseite „Buchungen“
     mollie-invoices/      Unterseite „Mollie-Rechnungen holen“
     mollie-settlements/   Unterseite „Mollie-Auszahlungsberichte holen“
