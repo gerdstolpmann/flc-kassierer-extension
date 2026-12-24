@@ -29,6 +29,11 @@ Andere Daten sollen unverschlüsselt gespeichert werden.
 Erst nachdem ein Mandant geöffnet worden ist, erscheinen die Unterseiten.
 Es kann immer nur ein Mandant zu einer Zeit geöffnet sein.
 
+Im Titelbereich wird der Name des geöffneten Mandanten prominent
+angezeigt. Außerdem kann bei der Erstellung eines Mandanten die
+Hintergrundfarbe gewählt werden - hierzu werden mehrere Pastelltöne
+zur Auswahl angeboten.
+
 # Unterseite "Einstellungen"
 
 Hier sollen API-Token eingegeben werden können. Diese werden im Browser
