@@ -5,6 +5,30 @@ und sowohl unter Google Chrome als auch Mozilla Firfox lauffähig sein.
 Es werden mehrere Funktionen entwickelt, die jeweils auf einer
 Unterseite der Erweiterung dargestellt werden.
 
+# Mandanten
+
+Die Erweiterung kann mehrere Mandanten enthalten. Jeder Mandant
+speichert Daten in einem eigenen Bereich, getrennt von den Daten
+der anderen Mandanten.
+
+Ein Mandant wird durch einen Namen identifiziert.
+
+Auf der Startseite können die Mandanten verwaltet werden:
+ - Öffnen eines Mandanten
+ - Neuer Mandant
+ - Mandant löschen
+
+Jeder Mandant ist passwortgeschützt. Beim Erstellen eines Mandanten
+muss das Passwort gesetzt werden. Beim Öffnen eines Mandanten wird
+das Passwort geprüft. Löschen ist auch ohne Passwort möglich.
+
+Token und Passwörter werden mit einem sicheren Hash des Passworts
+verschlüsselt, bevore sie in "chrome.storage" gespeichert werden.
+Andere Daten sollen unverschlüsselt gespeichert werden.
+
+Erst nachdem ein Mandant geöffnet worden ist, erscheinen die Unterseiten.
+Es kann immer nur ein Mandant zu einer Zeit geöffnet sein.
+
 # Unterseite "Einstellungen"
 
 Hier sollen API-Token eingegeben werden können. Diese werden im Browser
