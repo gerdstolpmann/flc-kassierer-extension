@@ -314,10 +314,10 @@ Umsetzung:
    Erstattungen, Chargebacks usw., fehlgeschlagene Auszahlungen) werden
    mit einer Warnung im Protokoll übergangen. Gibt es im Monat keine
    Auszahlung, ist das ein Fehler.
- - Einträge mit gleichem Datum und gleicher `reference` gelten als eine
-   Auszahlung (falls die API je Verkauf einen Eintrag liefert). Die
-   Transaktionsnummer der Buchungszeile ist dann der `transaction_code`,
-   wenn die Auszahlung aus einem Eintrag besteht, sonst die PID-Nummer.
+ - Die API liefert einen Eintrag je Verkauf; alle Verkäufe einer
+   Auszahlung haben dieselbe `reference`. Einträge mit gleicher
+   `reference` werden daher zu einer Auszahlung zusammengefasst (Betrag
+   und Gebühren addiert).
  - Gibt es in easyVerein schon einen Beleg mit derselben Rechnungsnummer
    (Fall 1) bzw. Referenznummer (Fall 2 und 3), wird nichts angelegt
    (Fehler).
@@ -430,7 +430,9 @@ folgt erzeugt:
  - Buchungskonto: 13720 (Geldtransit)
  - Abteilung/Projekt: leer lassen
  - Sphäre: Vermögensverwaltung
- - Transaktionsnummer: der "transaction_code" von SumUp
+ - Transaktionsnummer: die PID-Nummer der Auszahlung (der
+   "transaction_code" von SumUp gehört zu einem einzelnen Verkauf und
+   taugt daher nicht)
  - Verwendungszweck: "Auszahlung SumUpPayout-<jahr>-<monat>"
  - Zahler/Empfänger: "Umbuchung"
  - Betrag: der Auszahlungsbetrag dieser Auszahlung, negativ

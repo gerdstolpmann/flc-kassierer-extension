@@ -356,9 +356,12 @@ nicht gegen echte Daten geprüft.
   Hauptwährungseinheit, also Euro), `date`, `currency`, `status`
   (SUCCESSFUL|FAILED), `reference` und `transaction_code`.
 - Laut Beschreibung ist `transaction_code` der Code „des ursprünglichen
-  Verkaufs“. Ob es einen Eintrag je Auszahlung oder je Verkauf gibt, ist
-  offen; die Erweiterung fasst Einträge mit gleichem Datum und gleicher
-  `reference` zusammen.
+  Verkaufs“. Bestätigt: Es gibt einen Eintrag je Verkauf, und alle
+  Verkäufe einer Auszahlung haben dieselbe `reference`; die Erweiterung
+  fasst Einträge mit gleicher `reference` zu einer Auszahlung zusammen.
+- easyVerein verarbeitet mehrere Nummern (durch Leerzeichen getrennt) im
+  Feld `ref_number`; eine Längenbegrenzung ist nicht bekannt (bei
+  wöchentlichen Auszahlungen höchstens fünf PIDs).
 - `reference` enthält den Text aus dem Buchungstext des Girokontos, darin
   die Auszahlungsnummer "PID<ziffern>" (von Leerzeichen umgeben).
 
