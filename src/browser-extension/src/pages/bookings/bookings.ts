@@ -15,6 +15,7 @@ import {
   type Sphere,
 } from '../../shared/bookings';
 import { unmarkTransactionBooked } from '../../shared/mollie-transactions';
+import { unmarkSumUpRef } from '../../shared/sumup-booked';
 import { loadSettings } from '../../shared/settings';
 import { byId, el } from '../../ui/dom';
 import { renderLayout } from '../../ui/layout';
@@ -301,6 +302,8 @@ function renderRow(booking: Booking, lookups: Lookups): Row {
       await deleteBooking(booking.id);
       // Eine gelöschte Mollie-Buchung gilt wieder als ungebucht („Tickets holen“).
       if (booking.transactionNumber.startsWith('baltr_')) await unmarkTransactionBooked(booking.transactionNumber);
+      // Ebenso eine SumUp-Buchung ohne Rechnung („SumUp-Umsätze“).
+      if (booking.transactionNumber.startsWith('SumUp-')) await unmarkSumUpRef(booking.transactionNumber);
     })();
   });
 

@@ -912,8 +912,9 @@ Diese hat die Spalten:
    (bei 40000 und 40500 auf "Ideeller Bereich" vorbelegt, sonst auf
    "Wirtschaftlicher Geschäftsbetrieb")
  - Status: "✓ vorhanden", wenn es in easyVerein schon eine Rechnung mit
-   der Referenznummer der Zeile gibt (siehe unten); diese Zeilen werden
-   nicht noch einmal angelegt.
+   der Referenznummer der Zeile gibt (siehe unten), bzw. "✓ gebucht (ohne
+   Rechnung)" bei einer Zeile, die mit dem Buchungskonto 40000 gebucht
+   wurde; diese Zeilen werden nicht noch einmal angelegt.
 
 Das Buchungskonto ist mit 40901 vorbelegt. Ändert man es, wird die Sphäre
 neu vorbelegt.
@@ -935,7 +936,16 @@ schon in easyVerein angelegt sind.
 Der Hash soll 12 alphanumerische Zeichen enthalten (nur Großbuchstaben).
 
 Umsetzung in easyVerein-Rechnungsentwürfe: Für jede Zeile aus der Umsatztabelle
-wird ein Rechnungsentwurf erzeugt:
+wird ein Rechnungsentwurf erzeugt, außer beim Buchungskonto 40000 (Echte
+Mitgliedsbeiträge): Dafür kann davon ausgegangen werden, dass die
+Rechnung in easyVerein schon existiert; es wird nur die Buchungszeile
+angelegt. Weil es dann keine Rechnung mit der Referenznummer gibt, merkt
+sich die Erweiterung (in `chrome.storage.local`, zwei Jahre lang) die
+Referenznummern dieser Zeilen. Wird eine solche Buchungszeile auf der
+Unterseite "Buchungen" einzeln gelöscht, gilt die Zeile wieder als
+ungebucht.
+
+Rechnungsentwurf:
  - date: Das Datum des Umsatzes
  - description: "POS-Umsatz <quantity> x <buchungstext>"
  - gross: true
@@ -965,7 +975,7 @@ Umsetzung in Buchungszeilen:
  - Buchungskonto: aus Umsatztabelle
  - Abteilung/Projekt: aus Umsatztabelle
  - Sphäre: aus Umsatztabelle
- - Transaktionsnummer: bleibt leer
+ - Transaktionsnummer: die berechnete Referenznummer
  - Verwendungszweck: "POS-Umsatz <quantity> x <buchungstext> <referenznummer>"
  - Zahler/Empfänger: "Anonyme Kartenzahlung"
  - Betrag: der aggregierte Betrag des Umsatzes

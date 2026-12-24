@@ -8,6 +8,7 @@ import { SPHERES, SPHERE_LABELS, SUMUP_BANK_ACCOUNT, addBookings, type Sphere } 
 import { berlinMidnight } from '../../shared/dates';
 import { getLookups, missingBookingTargets, type EasyVereinLookups } from '../../shared/easyverein-cache';
 import { loadSettings } from '../../shared/settings';
+import { loadSumUpBookedRefs, markSumUpRefBooked } from '../../shared/sumup-booked';
 import { byId, el } from '../../ui/dom';
 import { renderLayout } from '../../ui/layout';
 import { createTask } from '../../ui/task';
@@ -30,10 +31,13 @@ const SALES_BILLING_ACCOUNTS: { number: string; name: string; sphere: Sphere }[]
 ];
 const DEFAULT_BILLING_ACCOUNT = '40901';
 
+/** Mitgliedsbeiträge: Die Rechnung existiert schon in easyVerein, es wird nur gebucht. */
+const NO_INVOICE_ACCOUNT = '40000';
+
 interface RowState {
   row: SalesRow;
   ref: string;
-  /** Schon in easyVerein (Rechnung mit dieser ref_number) oder in diesem Lauf angelegt. */
+  /** Schon angelegt: Rechnung mit dieser ref_number in easyVerein, ohne Rechnung gebucht oder in diesem Lauf. */
   done: boolean;
   text: HTMLInputElement;
   account: HTMLSelectElement;
@@ -144,10 +148,11 @@ async function showSales(
 
   status.textContent = `Gleiche ${rows.length} Umsatzzeilen mit easyVerein ab …`;
   const refs = await Promise.all(rows.map(refNumber));
+  const bookedWithoutInvoice = await loadSumUpBookedRefs();
   let existing = new Set<string>();
   let checkFailed: string | undefined;
   try {
-    existing = await easyVerein.existingRefNumbers(refs);
+    existing = await easyVerein.existingRefNumbers(refs.filter((r) => !bookedWithoutInvoice.has(r)));
   } catch (err) {
     checkFailed = errorText(err);
   }
@@ -156,7 +161,7 @@ async function showSales(
   const tbody = el('tbody');
   rows.forEach((row, i) => {
     const ref = refs[i]!;
-    const done = existing.has(ref);
+    const done = existing.has(ref) || bookedWithoutInvoice.has(ref);
     const text = el('input', { type: 'text', value: row.name, 'aria-label': 'Buchungstext' });
     const account = el(
       'select',
@@ -178,7 +183,11 @@ async function showSales(
     sphere.value = defaultSphere(account.value);
     account.addEventListener('change', () => (sphere.value = defaultSphere(account.value)));
     const remove = el('button', { type: 'button', title: 'Zeile entfernen' }, '✕');
-    const statusCell = el('td', { title: ref }, checkFailed ? '?' : done ? '✓ vorhanden' : '');
+    const statusCell = el(
+      'td',
+      { title: ref },
+      bookedWithoutInvoice.has(ref) ? '✓ gebucht (ohne Rechnung)' : checkFailed ? '?' : done ? '✓ vorhanden' : '',
+    );
     const tr = el(
       'tr',
       {},
@@ -237,7 +246,12 @@ async function showSales(
     container.append(el('p', { class: 'notice error' }, `Der Abgleich mit easyVerein ist fehlgeschlagen: ${checkFailed}`));
   }
   container.append(
-    el('p', {}, 'Jetzt für alle noch nicht vorhandenen Zeilen Rechnungsentwürfe und Buchungszeilen anlegen?'),
+    el(
+      'p',
+      {},
+      'Jetzt für alle noch nicht vorhandenen Zeilen Rechnungsentwürfe und Buchungszeilen anlegen? ' +
+        `(Beim Buchungskonto ${NO_INVOICE_ACCOUNT} nur die Buchungszeile, die Rechnung existiert schon in easyVerein.)`,
+    ),
     taskContainer,
   );
 
@@ -254,7 +268,11 @@ async function showSales(
         const label = `${formatDate(s.row.date)} ${s.text.value.trim() || s.row.name} (${n}/${pending.length})`;
         try {
           const id = await createRow(s, easyVerein);
-          log.info(`${label}: Rechnungsentwurf ${id} (${s.ref}) und Buchungszeile über ${formatCents(s.row.totalCents)} angelegt.`);
+          log.info(
+            id === undefined
+              ? `${label}: Buchungszeile über ${formatCents(s.row.totalCents)} (${s.ref}) angelegt, ohne Rechnung (Buchungskonto ${NO_INVOICE_ACCOUNT}).`
+              : `${label}: Rechnungsentwurf ${id} (${s.ref}) und Buchungszeile über ${formatCents(s.row.totalCents)} angelegt.`,
+          );
         } catch (err) {
           throw new Error(`${label}: ${errorText(err)}`);
         }
@@ -277,11 +295,31 @@ function bookingProblem(lookups: EasyVereinLookups, rows: RowState[]): string | 
   return missingBookingTargets(lookups, { bankAccounts: [SUMUP_BANK_ACCOUNT], projects });
 }
 
-/** Legt Rechnungsentwurf und Buchungszeile für eine Zeile an; liefert die Rechnungs-ID. */
-async function createRow(s: RowState, easyVerein: EasyVereinClient): Promise<number> {
+/**
+ * Legt Rechnungsentwurf und Buchungszeile für eine Zeile an; liefert die
+ * Rechnungs-ID. Beim Buchungskonto 40000 (Mitgliedsbeiträge) gibt es die
+ * Rechnung schon in easyVerein: dann nur die Buchungszeile, Ergebnis undefined.
+ */
+async function createRow(s: RowState, easyVerein: EasyVereinClient): Promise<number | undefined> {
   const { row, ref } = s;
   const text = s.text.value.trim() || row.name;
   const quantity = formatQuantity(row.quantity);
+  const booking = {
+    date: row.date,
+    bankAccount: SUMUP_BANK_ACCOUNT,
+    billingAccount: s.account.value,
+    project: s.project.value,
+    sphere: s.sphere.value as Sphere,
+    amount: row.totalCents / 100,
+    transactionNumber: ref,
+    purpose: `POS-Umsatz ${quantity} x ${text} ${ref}`,
+    counterparty: ANONYMOUS_PAYER,
+  };
+  if (s.account.value === NO_INVOICE_ACCOUNT) {
+    await addBookings([booking]);
+    await markSumUpRefBooked(ref, row.date);
+    return undefined;
+  }
   const items = row.items.map((item) => {
     // Bei Rabatten passt Menge × Einzelpreis nicht zum Betrag; dann eine Position über den Betrag.
     const exact = Math.round(item.quantity * item.unitCents) === item.totalCents;
@@ -309,19 +347,7 @@ async function createRow(s: RowState, easyVerein: EasyVereinClient): Promise<num
     },
     items,
   );
-  await addBookings([
-    {
-      date: row.date,
-      bankAccount: SUMUP_BANK_ACCOUNT,
-      billingAccount: s.account.value,
-      project: s.project.value,
-      sphere: s.sphere.value as Sphere,
-      amount: row.totalCents / 100,
-      transactionNumber: '',
-      purpose: `POS-Umsatz ${quantity} x ${text} ${ref}`,
-      counterparty: ANONYMOUS_PAYER,
-    },
-  ]);
+  await addBookings([booking]);
   return id;
 }
 
