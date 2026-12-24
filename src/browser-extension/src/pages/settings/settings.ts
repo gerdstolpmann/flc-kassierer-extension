@@ -18,6 +18,14 @@ import { renderLayout } from '../../ui/layout';
 
 const layout = renderLayout('settings');
 
+/**
+ * Eingabefelder für Token und Passwörter. Kein type="password", damit der
+ * Passwort-Manager des Browsers sie nicht zum Speichern oder Ausfüllen
+ * anbietet (Firefox ignoriert dort autocomplete="off"); die Zeichen werden
+ * per CSS (-webkit-text-security, Chrome und Firefox ab 114) verdeckt.
+ */
+const SECRET_INPUT = { type: 'text', class: 'secret', autocomplete: 'off', spellcheck: 'false' } as const;
+
 const app = byId('app');
 
 async function render(): Promise<void> {
@@ -44,9 +52,8 @@ function renderTokens(settings: Settings): HTMLElement {
   for (const [key, label] of Object.entries(TOKEN_LABELS) as [TokenKey, string][]) {
     const present = !!settings[key];
     const input = el('input', {
-      type: 'password',
+      ...SECRET_INPUT,
       id: key,
-      autocomplete: 'off',
       placeholder: present ? '•••••••• (zum Überschreiben neu eingeben)' : 'Token eingeben',
     });
     inputs.set(key, input);
@@ -115,9 +122,8 @@ function renderMailBridge(bridge: MailBridgeSettings | undefined): HTMLElement {
   const url = el('input', { type: 'text', id: 'bridge-url', value: bridge?.url ?? DEFAULT_MAIL_BRIDGE_URL, placeholder: DEFAULT_MAIL_BRIDGE_URL });
   const user = el('input', { type: 'text', id: 'bridge-user', value: bridge?.user ?? '', placeholder: 'name@flc-frankfurt.de', autocomplete: 'off' });
   const password = el('input', {
-    type: 'password',
+    ...SECRET_INPUT,
     id: 'bridge-password',
-    autocomplete: 'off',
     placeholder: bridge?.password ? '•••••••• (zum Überschreiben neu eingeben)' : 'Passwort eingeben',
   });
   const keyword = el('input', {
