@@ -5,6 +5,75 @@ und sowohl unter Google Chrome als auch Mozilla Firfox lauffähig sein.
 Es werden mehrere Funktionen entwickelt, die jeweils auf einer
 Unterseite der Erweiterung dargestellt werden.
 
+# Mandanten
+
+Die Erweiterung kann mehrere Mandanten enthalten. Jeder Mandant
+speichert Daten in einem eigenen Bereich, getrennt von den Daten
+der anderen Mandanten.
+
+Ein Mandant wird durch einen Namen identifiziert. Namen dürfen nicht
+doppelt vorkommen (Groß- und Kleinschreibung wird nicht unterschieden).
+
+Alle Daten der Unterseiten (Einstellungen, Buchungen, Cache der
+easyVerein-Daten, gespeicherte Mollie-Transaktionen, gemerkte
+Referenznummern usw.) gehören zum geöffneten Mandanten. Wo diese
+Spezifikation "dauerhaft in chrome.storage.local" sagt, ist der Bereich
+des Mandanten gemeint. Die Schlüssel haben dort das Präfix
+"t:<Mandanten-ID>:"; die Liste der Mandanten liegt unter "tenants".
+
+Auf der Startseite können die Mandanten verwaltet werden:
+ - Öffnen eines Mandanten
+ - Neuer Mandant
+ - Mandant löschen
+
+Jeder Mandant ist passwortgeschützt. Beim Erstellen eines Mandanten
+muss das Passwort gesetzt werden. Beim Öffnen eines Mandanten wird
+das Passwort geprüft. Löschen ist auch ohne Passwort möglich.
+
+Token und Passwörter werden mit einem sicheren Hash des Passworts
+verschlüsselt, bevore sie in "chrome.storage" gespeichert werden.
+Andere Daten sollen unverschlüsselt gespeichert werden.
+ - Aus dem Passwort und einem zufälligen Salt (je Mandant) wird mit
+   PBKDF2-SHA-256 (600.000 Runden) ein AES-GCM-Schlüssel abgeleitet.
+ - Verschlüsselt werden die API-Token und das Passwort des
+   E-Mail-Postfachs.
+ - Das Passwort selbst wird nicht gespeichert. Geprüft wird es, indem ein
+   gespeicherter, mit dem Schlüssel verschlüsselter Prüfwert entschlüsselt
+   wird.
+ - Ein vergessenes Passwort lässt sich nicht wiederherstellen; der Mandant
+   kann dann nur gelöscht werden.
+ - Löschen entfernt den Mandanten mit allen seinen Daten, nach einer
+   Rückfrage.
+
+Erst nachdem ein Mandant geöffnet worden ist, erscheinen die Unterseiten.
+Es kann immer nur ein Mandant zu einer Zeit geöffnet sein.
+ - Der geöffnete Mandant (ID und Schlüssel) liegt in
+   "chrome.storage.session". Dieser Speicher ist nur im Arbeitsspeicher und
+   gilt für alle Seiten der Erweiterung; nach einem Neustart des Browsers
+   ist kein Mandant geöffnet.
+ - Wird ein anderer Mandant geöffnet oder der Mandant geschlossen, werden
+   die anderen offenen Seiten der Erweiterung neu geladen.
+ - Wird eine Unterseite ohne geöffneten Mandanten aufgerufen (z.B. die
+   Einstellungen über die Verwaltung der Erweiterungen), geht es zur
+   Startseite.
+ - In der Kopfzeile gibt es einen Button "Schließen", der den Mandanten
+   schließt. Ein automatisches Sperren gibt es nicht.
+
+Ist ein Mandant geöffnet, zeigt die Startseite die Liste der Funktionen
+und darunter die Verwaltung der Mandanten.
+
+Im Titelbereich wird der Name des geöffneten Mandanten prominent
+angezeigt. Außerdem kann bei der Erstellung eines Mandanten die
+Hintergrundfarbe gewählt werden - hierzu werden mehrere Pastelltöne
+zur Auswahl angeboten. Die Farbe wird als Seitenhintergrund aller Seiten
+verwendet, und der Name in der Kopfzeile steht auf einem Feld in dieser
+Farbe.
+
+Daten aus Versionen vor den Mandanten (vor 0.20.0) werden nicht
+übernommen: Beim ersten Start der neuen Version werden alle Schlüssel
+außer der Mandantenliste und den Daten der Mandanten gelöscht. Danach
+steht im Speicher "storageFormat": 2, und es wird nicht mehr geprüft.
+
 # Unterseite "Einstellungen"
 
 Hier sollen API-Token eingegeben werden können. Diese werden im Browser

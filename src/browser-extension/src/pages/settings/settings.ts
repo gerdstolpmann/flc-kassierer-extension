@@ -16,7 +16,7 @@ import {
 import { byId, el } from '../../ui/dom';
 import { renderLayout } from '../../ui/layout';
 
-renderLayout('settings');
+const layout = renderLayout('settings');
 
 const app = byId('app');
 
@@ -211,4 +211,4 @@ async function renderPermissions(): Promise<HTMLElement> {
   return section;
 }
 
-void render();
+void layout.then(render);

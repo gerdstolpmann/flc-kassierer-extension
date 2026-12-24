@@ -2,8 +2,9 @@
  * Zwischenspeicher für Nachschlagedaten aus easyVerein (Bankkonten,
  * SKR-42-Buchungskonten, Abteilungen/Projekte). Sie ändern sich selten, das
  * Laden dauert aber einige Sekunden. Der Cache liegt in
- * `chrome.storage.local` und wird nur auf Wunsch aktualisiert.
+ * Speicher des Mandanten und wird nur auf Wunsch aktualisiert.
  */
+import { getItem, setItem } from './storage';
 import type { BankAccount, BillingAccount, BookingProject, EasyVereinClient } from '../api/easyverein';
 
 const STORAGE_KEY = 'easyvereinLookups';
@@ -18,7 +19,7 @@ export interface EasyVereinLookups {
 
 /** Liefert die zwischengespeicherten Daten oder undefined, wenn es keine gibt. */
 export async function loadCachedLookups(): Promise<EasyVereinLookups | undefined> {
-  const stored = (await chrome.storage.local.get(STORAGE_KEY))[STORAGE_KEY] as EasyVereinLookups | undefined;
+  const stored = await getItem<EasyVereinLookups>(STORAGE_KEY);
   if (!stored || !Array.isArray(stored.bankAccounts) || !Array.isArray(stored.projects) || !Array.isArray(stored.billingAccounts)) {
     return undefined;
   }
@@ -39,7 +40,7 @@ export async function refreshLookups(client: EasyVereinClient): Promise<EasyVere
     billingAccounts: billingAccounts.map(({ number, name }) => ({ number, name })),
     fetchedAt: new Date().toISOString(),
   };
-  await chrome.storage.local.set({ [STORAGE_KEY]: lookups });
+  await setItem(STORAGE_KEY, lookups);
   return lookups;
 }
 

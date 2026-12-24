@@ -7,7 +7,7 @@ import { byId, el } from '../../ui/dom';
 import { renderLayout } from '../../ui/layout';
 import { createTask } from '../../ui/task';
 
-renderLayout('mollie-invoices');
+const layout = renderLayout('mollie-invoices');
 
 const app = byId('app');
 
@@ -289,4 +289,4 @@ function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-void main();
+void layout.then(main);

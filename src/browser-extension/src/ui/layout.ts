@@ -3,6 +3,7 @@
  * Jede Seite enthält `<header id="app-header"></header>` und ruft `renderLayout()` auf.
  */
 import './common.css';
+import { closeTenant, currentTenant, onOpenTenantChanged, removeLegacyData } from '../shared/tenants';
 import { el } from './dom';
 
 export interface PageLink {
@@ -26,9 +27,34 @@ export const PAGES: readonly PageLink[] = [
   { id: 'settings', title: 'Einstellungen', path: 'pages/settings/index.html' },
 ];
 
-export function renderLayout(activePageId: string): void {
+export const START_PAGE = 'pages/index.html';
+
+/**
+ * Baut die Kopfzeile und färbt den Hintergrund mit der Farbe des geöffneten
+ * Mandanten. Die Unterseiten gibt es nur mit geöffnetem Mandanten: Ist
+ * keiner geöffnet, geht es zur Startseite, und das Ergebnis wird nie
+ * erfüllt. Die Seiten starten daher mit `renderLayout(...).then(main)`.
+ */
+export async function renderLayout(activePageId: string): Promise<void> {
+  await removeLegacyData();
+  const open = await currentTenant();
+  if (!open && activePageId !== 'index') {
+    location.replace(chrome.runtime.getURL(START_PAGE));
+    return new Promise<never>(() => {});
+  }
+  // Es ist immer nur ein Mandant geöffnet: Wechselt eine andere Seite ihn, wird diese neu geladen.
+  onOpenTenantChanged((id) => {
+    if (id !== open?.tenant.id) location.reload();
+  });
+  if (open) document.documentElement.style.setProperty('--bg', open.tenant.color);
+  const current = PAGES.find((p) => p.id === activePageId);
+  if (current) document.title = `${current.title} – FLC-Kassierer`;
   const header = document.getElementById('app-header');
   if (!header) return;
+  if (!open) {
+    header.replaceChildren(el('span', { class: 'brand' }, 'FLC-Kassierer'));
+    return;
+  }
   const nav = el('nav');
   for (const page of PAGES) {
     nav.append(
@@ -39,7 +65,15 @@ export function renderLayout(activePageId: string): void {
       ),
     );
   }
-  header.replaceChildren(el('span', { class: 'brand' }, 'FLC-Kassierer'), nav);
-  const current = PAGES.find((p) => p.id === activePageId);
-  if (current) document.title = `${current.title} – FLC-Kassierer`;
+  const close = el('button', { type: 'button', class: 'close-tenant', title: 'Mandant schließen' }, 'Schließen');
+  close.addEventListener('click', async () => {
+    await closeTenant();
+    location.replace(chrome.runtime.getURL(START_PAGE));
+  });
+  header.replaceChildren(
+    el('span', { class: 'brand' }, 'FLC-Kassierer'),
+    el('span', { class: 'tenant', style: `background: ${open.tenant.color}`, title: 'Geöffneter Mandant' }, open.tenant.name),
+    nav,
+    close,
+  );
 }

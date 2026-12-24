@@ -5,7 +5,7 @@ import { byId, el } from '../../ui/dom';
 import { renderLayout } from '../../ui/layout';
 import { createTask } from '../../ui/task';
 
-renderLayout('email-invoices');
+const layout = renderLayout('email-invoices');
 
 const app = byId('app');
 
@@ -138,4 +138,4 @@ function formatDate(iso: string): string {
   return Number.isNaN(d.getTime()) || d.getFullYear() < 1900 ? '' : d.toLocaleDateString('de-DE');
 }
 
-void main();
+void layout.then(main);

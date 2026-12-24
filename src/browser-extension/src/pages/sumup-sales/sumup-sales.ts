@@ -14,7 +14,7 @@ import { renderLayout } from '../../ui/layout';
 import { createTask } from '../../ui/task';
 import { aggregateSales, formatDate, refNumber, type SalesRow } from './aggregate';
 
-renderLayout('sumup-sales');
+const layout = renderLayout('sumup-sales');
 
 const app = byId('app');
 
@@ -372,4 +372,4 @@ function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-void main();
+void layout.then(main);

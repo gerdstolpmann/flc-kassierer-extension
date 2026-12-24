@@ -11,6 +11,7 @@
  */
 import { isAllowedUrl } from '../shared/hosts';
 import { loadSettings, mailBridgeOrigin } from '../shared/settings';
+import { removeLegacyData } from '../shared/tenants';
 import type {
   HttpRequest,
   HttpResponse,
@@ -23,6 +24,10 @@ import type {
 const MAX_RATE_LIMIT_RETRIES = 3;
 /** Wartezeit, falls der Server keinen Retry-After-Header schickt. */
 const DEFAULT_RETRY_DELAY_MS = 10_000;
+
+// Daten aus der Zeit vor den Mandanten (Version < 0.20.0) werden gelöscht,
+// sobald die neue Version startet (auch nach einem Update).
+void removeLegacyData();
 
 chrome.action.onClicked.addListener(() => {
   void chrome.tabs.create({ url: chrome.runtime.getURL('pages/index.html') });
@@ -103,7 +108,8 @@ async function fetchOrExplain(url: string, init: RequestInit): Promise<Response>
 
 /** Origins aus den Einstellungen (Mail-Dienst), die zusätzlich erlaubt sind. */
 async function configuredOrigins(): Promise<string[]> {
-  const { mailBridge } = await loadSettings();
+  // Ohne geöffneten Mandanten gibt es keine Einstellungen.
+  const { mailBridge } = await loadSettings().catch(() => ({ mailBridge: undefined }));
   if (!mailBridge?.url) return [];
   try {
     return [mailBridgeOrigin(mailBridge.url)];

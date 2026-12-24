@@ -1,11 +1,13 @@
 /**
  * Buchungstabelle (siehe Spezifikation, Unterseite "Buchungen").
  *
- * Die Buchungen liegen in `chrome.storage.local` und bleiben bis zum
+ * Die Buchungen liegen im Speicher des Mandanten und bleiben bis zum
  * nächsten Aufruf der Erweiterung erhalten. Neue Buchungen kommen nur über
  * `addBookings()` von den anderen Unterseiten; die Seite "Buchungen" ändert
  * und löscht sie und exportiert sie als CSV-Datei pro Bankkonto.
  */
+
+import { getItem, onItemChanged, removeItems, setItem } from './storage';
 
 const STORAGE_KEY = 'bookings';
 
@@ -60,12 +62,12 @@ export type NewBooking = Omit<Booking, 'id'>;
 
 /** Liefert alle Buchungen in der Reihenfolge, in der sie hinzugefügt wurden. */
 export async function loadBookings(): Promise<Booking[]> {
-  const stored = (await chrome.storage.local.get(STORAGE_KEY))[STORAGE_KEY];
+  const stored = await getItem(STORAGE_KEY);
   return Array.isArray(stored) ? (stored as Booking[]) : [];
 }
 
 async function saveBookings(bookings: Booking[]): Promise<void> {
-  await chrome.storage.local.set({ [STORAGE_KEY]: bookings });
+  await setItem(STORAGE_KEY, bookings);
 }
 
 /** Fügt Buchungen am Ende der Tabelle hinzu (für die anderen Unterseiten). */
@@ -89,16 +91,12 @@ export async function deleteBooking(id: string): Promise<void> {
 }
 
 export async function clearBookings(): Promise<void> {
-  await chrome.storage.local.remove(STORAGE_KEY);
+  await removeItems(STORAGE_KEY);
 }
 
 /** Ruft `listener` auf, wenn sich die Buchungen geändert haben (auch aus anderen Seiten). */
 export function onBookingsChanged(listener: (bookings: Booking[]) => void): void {
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local' || !(STORAGE_KEY in changes)) return;
-    const value = changes[STORAGE_KEY].newValue;
-    listener(Array.isArray(value) ? (value as Booking[]) : []);
-  });
+  onItemChanged(STORAGE_KEY, (value) => listener(Array.isArray(value) ? (value as Booking[]) : []));
 }
 
 /** Spaltenköpfe der CSV-Datei (siehe Spezifikation). */
