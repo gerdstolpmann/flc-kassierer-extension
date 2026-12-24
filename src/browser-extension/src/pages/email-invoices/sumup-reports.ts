@@ -59,16 +59,24 @@ export const FEE_PROJECT = 'AVV';
 const SUMUP_RECEIVER = 'SumUp Limited';
 const TRANSFER_RECEIVER = 'Umbuchung';
 
-export const invoiceNumber = (r: SumUpReport) => `SumUpInvoice-${r.year}-${r.month}`;
+/** Rechnungsnummer wie auf dem PDF der Gebührenrechnung: <merchant>-<jahr><monat>. */
+export const invoiceNumber = (r: SumUpReport) => `${r.merchant}-${r.year}${r.month}`;
+
+/** Datum der Gebührenrechnung (wie auf dem PDF): der Erste des Folgemonats. */
+export function invoiceDate(r: SumUpReport): string {
+  const next = new Date(Date.UTC(Number(r.year), Number(r.month), 1));
+  return next.toISOString().slice(0, 10);
+}
 export const payoutRef = (r: SumUpReport) => `SumUpPayout-${r.year}-${r.month}`;
 
-/** Eine Auszahlung, ggf. aus mehreren Einträgen der API zusammengefasst. */
+/** Eine Auszahlung, aus den Einträgen der API (je Verkauf einer) zusammengefasst. */
 export interface PayoutGroup {
   date: string;
   amountCents: number;
   feeCents: number;
   pids: string[];
-  transactionCodes: string[];
+  /** Text des Felds `reference` (gleich für alle Verkäufe der Auszahlung). */
+  reference: string;
 }
 
 export interface PayoutSummary {
@@ -90,9 +98,9 @@ export function extractPids(reference: string): string[] {
 /**
  * Fasst die Einträge der Payouts-API zusammen. Gezählt werden nur
  * erfolgreiche Auszahlungen (type PAYOUT, status SUCCESSFUL) in Euro;
- * alles andere ergibt eine Warnung. Einträge mit gleicher Referenz und
- * gleichem Datum gelten als eine Auszahlung (falls die API je Verkauf
- * einen Eintrag liefert).
+ * alles andere ergibt eine Warnung. Die API liefert einen Eintrag je
+ * Verkauf; alle Verkäufe einer Auszahlung haben dieselbe `reference` und
+ * werden zu einer Auszahlung zusammengefasst.
  */
 export function summarizePayouts(records: Payout[]): PayoutSummary {
   const warnings: string[] = [];
@@ -111,16 +119,18 @@ export function summarizePayouts(records: Payout[]): PayoutSummary {
       warnings.push(`Auszahlung vom ${p.date} über ${amount} ist nicht in Euro und wird nicht berücksichtigt.`);
       continue;
     }
-    const key = `${p.date}|${p.reference}`;
+    const key = p.reference.trim();
     let g = groups.get(key);
     if (!g) {
-      g = { date: p.date, amountCents: 0, feeCents: 0, pids: [], transactionCodes: [] };
+      g = { date: p.date, amountCents: 0, feeCents: 0, pids: [], reference: key };
       groups.set(key, g);
+    } else if (p.date > g.date) {
+      // Sollte nicht vorkommen; dann das späteste Datum.
+      g.date = p.date;
     }
     g.amountCents += toCents(p.amount);
     g.feeCents += toCents(p.fee);
     for (const pid of extractPids(p.reference)) if (!g.pids.includes(pid)) g.pids.push(pid);
-    if (p.transaction_code && !g.transactionCodes.includes(p.transaction_code)) g.transactionCodes.push(p.transaction_code);
   }
   const payouts = [...groups.values()].sort((a, b) => a.date.localeCompare(b.date));
   const pids = [...new Set(payouts.flatMap((g) => g.pids))];
@@ -141,10 +151,9 @@ export function monthRange(r: SumUpReport): [string, string] {
 
 /** Transaktionsnummer der Buchungszeile einer Auszahlung. */
 function payoutTransactionNumber(g: PayoutGroup): string {
-  // Ein Eintrag je Auszahlung: dessen transaction_code. Sonst (mehrere
-  // Einträge zusammengefasst) die PID-Nummer der Auszahlung.
-  if (g.transactionCodes.length === 1) return g.transactionCodes[0]!;
-  return g.pids.join(' ') || g.transactionCodes.join(' ');
+  // Der transaction_code gehört zu einem einzelnen Verkauf, nicht zur
+  // Auszahlung; daher die PID-Nummer (ohne PID: der Referenztext).
+  return g.pids.join(' ') || g.reference;
 }
 
 /** Prüft, ob es Bankkonto, Buchungskonten und Projekt für einen Bericht gibt. */
@@ -183,7 +192,8 @@ export async function processSumUpReport(
   if (r.merchant !== ctx.merchantCode.toUpperCase()) {
     throw new Error(`Der Bericht gehört zum Merchant-Code ${r.merchant}, in den Einstellungen steht ${ctx.merchantCode}.`);
   }
-  const date = berlinDate(a.date);
+  // Gebührenrechnung: Datum der Rechnung; sonst Datum der E-Mail.
+  const date = r.kind === 'fee' ? invoiceDate(r) : berlinDate(a.date);
   const [start, end] = monthRange(r);
   ctx.info(`Lade die SumUp-Auszahlungen vom ${start} bis ${end} …`);
   const summary = summarizePayouts(await ctx.sumup.listPayouts(start, end));

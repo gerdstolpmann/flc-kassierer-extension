@@ -314,10 +314,10 @@ Umsetzung:
    Erstattungen, Chargebacks usw., fehlgeschlagene Auszahlungen) werden
    mit einer Warnung im Protokoll übergangen. Gibt es im Monat keine
    Auszahlung, ist das ein Fehler.
- - Einträge mit gleichem Datum und gleicher `reference` gelten als eine
-   Auszahlung (falls die API je Verkauf einen Eintrag liefert). Die
-   Transaktionsnummer der Buchungszeile ist dann der `transaction_code`,
-   wenn die Auszahlung aus einem Eintrag besteht, sonst die PID-Nummer.
+ - Die API liefert einen Eintrag je Verkauf; alle Verkäufe einer
+   Auszahlung haben dieselbe `reference`. Einträge mit gleicher
+   `reference` werden daher zu einer Auszahlung zusammengefasst (Betrag
+   und Gebühren addiert).
  - Gibt es in easyVerein schon einen Beleg mit derselben Rechnungsnummer
    (Fall 1) bzw. Referenznummer (Fall 2 und 3), wird nichts angelegt
    (Fehler).
@@ -334,10 +334,11 @@ Der Betrag der Rechnung wird erhalten, indem die `fee`-Felder im
 betreffenden Monat zusammengezählt werden.
 
 Damit können diese Details im Beleg für easyVerein ausgefüllt werden:
- - date: Das Datum der E-Mail
+ - date: Das Datum der Rechnung, wie auf dem PDF: der Erste des Monats
+   nach <jahr><monat> (die E-Mail kommt einige Tage später)
  - description: "Transaktionsgebühren SumUp <jahr>-<monat>"
  - gross: true
- - inv_number: "SumUpInvoice-<jahr>-<monat>"
+ - inv_number: "<merchant>-<jahr><monat>" (die Rechnungsnummer auf dem PDF)
  - ref_number: leer lassen
  - is_draft: true
  - is_receipt: true
@@ -347,13 +348,13 @@ Damit können diese Details im Beleg für easyVerein ausgefüllt werden:
  - tax_rate: 0 (SumUp berechnet keine Umsatzsteuer)
 
 Außerdem soll eine Buchungszeile erstellt werden:
- - Datum: das Datum der E-Mail (Europe/Berlin)
+ - Datum: das Datum der Rechnung (wie beim Beleg)
  - Bankkonto: "SumUp-Verrechnungskonto"
  - Buchungskonto: 68550 (Nebenkosten des Geldverkehrs)
  - Abteilung/Projekt: AVV
  - Sphäre: Ideeller Bereich
  - Transaktionsnummer: leer lassen
- - Verwendungszweck: "Rechnung SumUpInvoice-<jahr>-<monat>"
+ - Verwendungszweck: "Rechnung <merchant>-<jahr><monat>"
  - Zahler/Empfänger: "SumUp Limited"
  - Betrag: die Summe der Gebühren, negativ
 
@@ -429,7 +430,9 @@ folgt erzeugt:
  - Buchungskonto: 13720 (Geldtransit)
  - Abteilung/Projekt: leer lassen
  - Sphäre: Vermögensverwaltung
- - Transaktionsnummer: der "transaction_code" von SumUp
+ - Transaktionsnummer: die PID-Nummer der Auszahlung (der
+   "transaction_code" von SumUp gehört zu einem einzelnen Verkauf und
+   taugt daher nicht)
  - Verwendungszweck: "Auszahlung SumUpPayout-<jahr>-<monat>"
  - Zahler/Empfänger: "Umbuchung"
  - Betrag: der Auszahlungsbetrag dieser Auszahlung, negativ
