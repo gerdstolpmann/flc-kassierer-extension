@@ -300,3 +300,42 @@ Beispiel (gekürzt):
 
 Quelle: https://docs.mollie.com/reference/list-balance-transactions und
 https://docs.mollie.com/reference/pagination
+
+## SumUp-Sales-API
+
+Docs:
+ - https://developer.sumup.com/resources/sales-api-guide/
+ - https://developer.sumup.com/api/sales/list/
+ - OpenAPI-Beschreibung: https://github.com/sumup/sumup-openapi
+   (Pfade `/v1.0/merchants/{merchant_code}/sales…`)
+
+Basis-URL `https://api.sumup.com`, Anmeldung mit einem API-Schlüssel aus
+dem Dashboard (`Authorization: Bearer …`, Berechtigung `sales.read`). Der
+Merchant-Code steht im Pfad; ein falscher Code ergibt HTTP 403 oder 404.
+
+ - `GET /v1.0/merchants/{code}/sales?pagination_limit=25`: vollständige
+   Verkäufe (`Sale`) mit Zeilen, sortiert nach der neuesten Aktivität,
+   ohne Datumsfilter. Weitere Seiten mit `pagination_token` aus der
+   Antwort.
+ - `POST /v1.0/merchants/{code}/sales/search`: Body mit `start_date`
+   (ISO 8601, Verkauf angelegt ab), `payment_statuses` (`PAID` oder
+   `CHARGED_BACK`), `sales_channels` (z.B. `POS`, `SOLO`),
+   `pagination_limit` (höchstens 25) und `pagination_token`. Liefert nur
+   Zusammenfassungen (`id`, `total_amount`, `created_at`, `closed_at`),
+   neueste zuerst nach `closed_at`.
+ - `GET /v1.0/merchants/{code}/sales/{id}`: ein Verkauf.
+
+Nur abgeschlossene, bezahlte Verkäufe der letzten zwei Jahre. Beträge sind
+Ganzzahlen in der kleinsten Einheit gemäß `currency.scale` (bei EUR 2, also
+Cent). Rückerstattungen sind eigene Verkäufe mit negativem Betrag.
+
+Wichtige Felder eines `Sale`: `id`, `closed_at`, `price.gross_amount`,
+`price.cart_discounts`, `payments[]` (`method`, z.B. `card` oder `cash`;
+`type`, z.B. `purchase` oder `unreferenced_refund`), `items[]`. Eine Zeile
+(`SaleItem`) hat `id` (innerhalb des Verkaufs), `type` (`CATALOG`,
+`CUSTOM`, `FEE`, `DEPOSIT`, `GIFT_CARD`, weitere möglich), `name`,
+`quantity` (Dezimalzahl), `price.unit_amount` (ohne Rabatt) und
+`price.total_gross_amount_final` (nach Rabatten), sowie `features[]` mit
+z.B. `item_id`, `variant_id` und `variant_name` bei Katalogprodukten.
+Trinkgeld steckt nur in den Zahlbeträgen; die Gebühren von SumUp sind
+nicht enthalten (dafür gibt es `/v1.0/merchants/{code}/payouts`).

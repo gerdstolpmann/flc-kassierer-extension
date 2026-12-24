@@ -45,6 +45,8 @@ export interface Settings {
   mollieToken?: string;
   sumupToken?: string;
   easyvereinToken?: string;
+  /** Merchant-Code des SumUp-Kontos, z.B. "MH4H92C7". */
+  sumupMerchantCode?: string;
   mailBridge?: MailBridgeSettings;
 }
 
@@ -62,6 +64,7 @@ const KEYS: (keyof Settings)[] = [
   'mollieToken',
   'sumupToken',
   'easyvereinToken',
+  'sumupMerchantCode',
   'mailBridge',
 ];
 
@@ -76,6 +79,11 @@ export async function saveSettings(patch: Partial<Settings>): Promise<void> {
 
 export async function clearSetting(key: keyof Settings): Promise<void> {
   await chrome.storage.local.remove(key);
+}
+
+/** Prüft die Form eines SumUp-Merchant-Codes (Buchstaben und Ziffern). */
+export function isValidMerchantCode(code: string): boolean {
+  return /^[A-Za-z0-9]{1,30}$/.test(code);
 }
 
 export function isMailBridgeConfigured(
