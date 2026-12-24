@@ -334,10 +334,11 @@ Der Betrag der Rechnung wird erhalten, indem die `fee`-Felder im
 betreffenden Monat zusammengezählt werden.
 
 Damit können diese Details im Beleg für easyVerein ausgefüllt werden:
- - date: Das Datum der E-Mail
+ - date: Das Datum der Rechnung, wie auf dem PDF: der Erste des Monats
+   nach <jahr><monat> (die E-Mail kommt einige Tage später)
  - description: "Transaktionsgebühren SumUp <jahr>-<monat>"
  - gross: true
- - inv_number: "SumUpInvoice-<jahr>-<monat>"
+ - inv_number: "<merchant>-<jahr><monat>" (die Rechnungsnummer auf dem PDF)
  - ref_number: leer lassen
  - is_draft: true
  - is_receipt: true
@@ -347,13 +348,13 @@ Damit können diese Details im Beleg für easyVerein ausgefüllt werden:
  - tax_rate: 0 (SumUp berechnet keine Umsatzsteuer)
 
 Außerdem soll eine Buchungszeile erstellt werden:
- - Datum: das Datum der E-Mail (Europe/Berlin)
+ - Datum: das Datum der Rechnung (wie beim Beleg)
  - Bankkonto: "SumUp-Verrechnungskonto"
  - Buchungskonto: 68550 (Nebenkosten des Geldverkehrs)
  - Abteilung/Projekt: AVV
  - Sphäre: Ideeller Bereich
  - Transaktionsnummer: leer lassen
- - Verwendungszweck: "Rechnung SumUpInvoice-<jahr>-<monat>"
+ - Verwendungszweck: "Rechnung <merchant>-<jahr><monat>"
  - Zahler/Empfänger: "SumUp Limited"
  - Betrag: die Summe der Gebühren, negativ
 

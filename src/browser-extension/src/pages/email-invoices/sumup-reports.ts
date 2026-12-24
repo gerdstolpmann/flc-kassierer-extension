@@ -59,7 +59,14 @@ export const FEE_PROJECT = 'AVV';
 const SUMUP_RECEIVER = 'SumUp Limited';
 const TRANSFER_RECEIVER = 'Umbuchung';
 
-export const invoiceNumber = (r: SumUpReport) => `SumUpInvoice-${r.year}-${r.month}`;
+/** Rechnungsnummer wie auf dem PDF der Gebührenrechnung: <merchant>-<jahr><monat>. */
+export const invoiceNumber = (r: SumUpReport) => `${r.merchant}-${r.year}${r.month}`;
+
+/** Datum der Gebührenrechnung (wie auf dem PDF): der Erste des Folgemonats. */
+export function invoiceDate(r: SumUpReport): string {
+  const next = new Date(Date.UTC(Number(r.year), Number(r.month), 1));
+  return next.toISOString().slice(0, 10);
+}
 export const payoutRef = (r: SumUpReport) => `SumUpPayout-${r.year}-${r.month}`;
 
 /** Eine Auszahlung, ggf. aus mehreren Einträgen der API zusammengefasst. */
@@ -183,7 +190,8 @@ export async function processSumUpReport(
   if (r.merchant !== ctx.merchantCode.toUpperCase()) {
     throw new Error(`Der Bericht gehört zum Merchant-Code ${r.merchant}, in den Einstellungen steht ${ctx.merchantCode}.`);
   }
-  const date = berlinDate(a.date);
+  // Gebührenrechnung: Datum der Rechnung; sonst Datum der E-Mail.
+  const date = r.kind === 'fee' ? invoiceDate(r) : berlinDate(a.date);
   const [start, end] = monthRange(r);
   ctx.info(`Lade die SumUp-Auszahlungen vom ${start} bis ${end} …`);
   const summary = summarizePayouts(await ctx.sumup.listPayouts(start, end));
