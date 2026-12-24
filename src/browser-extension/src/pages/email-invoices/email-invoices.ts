@@ -1,9 +1,20 @@
 import { EasyVereinClient } from '../../api/easyverein';
 import { createMailSource, hasKeyword, type PdfAttachment } from '../../api/mail';
+import { SumUpClient } from '../../api/sumup';
+import { getLookups } from '../../shared/easyverein-cache';
 import { doneKeyword, isMailBridgeConfigured, loadSettings } from '../../shared/settings';
 import { byId, el } from '../../ui/dom';
 import { renderLayout } from '../../ui/layout';
 import { createTask } from '../../ui/task';
+import {
+  processSumUpReport,
+  recognizeSumUpReport,
+  reportBookingProblem,
+  reportHasBookings,
+  reportLabel,
+  type ReportContext,
+  type SumUpReport,
+} from './sumup-reports';
 
 const layout = renderLayout('email-invoices');
 
@@ -50,10 +61,23 @@ async function main(): Promise<void> {
 
   const checkboxes = new Map<PdfAttachment, HTMLInputElement>();
   const rows = new Map<PdfAttachment, HTMLTableRowElement>();
+  // Erkannte SumUp-Berichte, ggf. mit Häkchen "Buchungszeilen erzeugen".
+  const reports = new Map<PdfAttachment, { report: SumUpReport; bookings?: HTMLInputElement }>();
   const tbody = el('tbody');
   for (const a of attachments) {
     const cb = el('input', { type: 'checkbox' });
     checkboxes.set(a, cb);
+    const report = recognizeSumUpReport(a);
+    const fileCell = el('td', {}, a.filename);
+    if (report) {
+      const bookings = reportHasBookings(report) ? el('input', { type: 'checkbox', checked: true }) : undefined;
+      reports.set(a, { report, bookings });
+      fileCell.append(
+        el('br'),
+        el('span', { class: 'muted' }, `${reportLabel(report)}, Beleg wird vorbelegt`),
+        ...(bookings ? [el('br'), el('label', {}, bookings, ' Buchungszeilen erzeugen')] : []),
+      );
+    }
     const row = el(
       'tr',
       {},
@@ -61,7 +85,7 @@ async function main(): Promise<void> {
       el('td', {}, formatDate(a.date)),
       el('td', {}, a.from),
       el('td', {}, a.subject),
-      el('td', {}, a.filename),
+      fileCell,
       el('td', {}, isDone(a) ? '✓ erledigt' : ''),
     );
     rows.set(a, row);
@@ -105,12 +129,27 @@ async function main(): Promise<void> {
     run: async (log) => {
       const selected = [...checkboxes].filter(([, cb]) => cb.checked).map(([a]) => a);
       if (selected.length === 0) throw new Error('Es ist kein Anhang ausgewählt.');
+      const reportContext = await prepareReports(
+        selected.filter((a) => reports.has(a)).map((a) => ({ report: reports.get(a)!.report, withBookings: reports.get(a)!.bookings?.checked ?? false })),
+      );
       for (const a of selected) {
         log.info(`Lade „${a.filename}“ herunter …`);
         const pdf = await mail.downloadAttachment(a);
-        log.info(`Lade „${a.filename}“ nach easyVerein hoch …`);
-        const id = await easyVerein.uploadExpenseDraft({ receiver: a.from, description: invoiceDescription(a) }, a.filename, pdf);
-        log.info(`„${a.filename}“ als Rechnungsentwurf ${id} angelegt.`);
+        const report = reports.get(a);
+        if (report && reportContext) {
+          await processSumUpReport(
+            { ...reportContext, info: (t) => log.info(t), warn: (t) => log.warn(t) },
+            a,
+            report.report,
+            pdf,
+            report.bookings?.checked ?? false,
+          );
+          if (report.bookings) report.bookings.disabled = true;
+        } else {
+          log.info(`Lade „${a.filename}“ nach easyVerein hoch …`);
+          const id = await easyVerein.uploadExpenseDraft({ receiver: a.from, description: invoiceDescription(a) }, a.filename, pdf);
+          log.info(`„${a.filename}“ als Rechnungsentwurf ${id} angelegt.`);
+        }
         if (keyword) {
           try {
             await mail.addKeyword(a, keyword);
@@ -126,6 +165,25 @@ async function main(): Promise<void> {
       }
     },
   });
+}
+
+/**
+ * Prüft vor dem Start, ob SumUp-Berichte bearbeitet werden können (Token,
+ * Merchant-Code, Konten in easyVerein), damit nichts halb angelegt wird.
+ */
+async function prepareReports(selected: { report: SumUpReport; withBookings: boolean }[]): Promise<Omit<ReportContext, 'info' | 'warn'> | undefined> {
+  if (selected.length === 0) return undefined;
+  const settings = await loadSettings();
+  if (!settings.sumupToken || !settings.sumupMerchantCode) {
+    throw new Error('Für die ausgewählten SumUp-Berichte fehlen das SumUp-Token oder der Merchant-Code (siehe Einstellungen). Bitte eintragen oder die Berichte abwählen.');
+  }
+  const easyVerein = new EasyVereinClient(settings.easyvereinToken!);
+  const lookups = await getLookups(easyVerein);
+  for (const { report, withBookings } of selected) {
+    const problem = withBookings ? reportBookingProblem(lookups, report) : undefined;
+    if (problem) throw new Error(problem);
+  }
+  return { easyVerein, sumup: new SumUpClient(settings.sumupToken, settings.sumupMerchantCode), merchantCode: settings.sumupMerchantCode };
 }
 
 /** Beschreibung des Rechnungsentwurfs: Betreff der E-Mail, sonst der Dateiname. */

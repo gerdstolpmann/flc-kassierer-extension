@@ -339,3 +339,26 @@ Wichtige Felder eines `Sale`: `id`, `closed_at`, `price.gross_amount`,
 z.B. `item_id`, `variant_id` und `variant_name` bei Katalogprodukten.
 Trinkgeld steckt nur in den Zahlbeträgen; die Gebühren von SumUp sind
 nicht enthalten (dafür gibt es `/v1.0/merchants/{code}/payouts`).
+
+## SumUp-Payouts-API
+
+Quelle: offizielle OpenAPI-Beschreibung (https://github.com/sumup/sumup-openapi),
+nicht gegen echte Daten geprüft.
+
+- `GET https://api.sumup.com/v1.0/merchants/{merchant_code}/payouts`
+  mit `start_date` und `end_date` (Pflicht, YYYY-MM-DD, einschließlich,
+  bezogen auf das Auszahlungsdatum), optional `format=json`,
+  `limit` (1–9999) und `order` (asc|desc). Keine Seiten.
+- Berechtigung des API-Schlüssels: `payouts.read`.
+- Antwort: Liste von Einträgen mit `id`, `type` (PAYOUT,
+  CHARGE_BACK_DEDUCTION, REFUND_DEDUCTION, DD_RETURN_DEDUCTION,
+  BALANCE_DEDUCTION), `amount` und `fee` (Dezimalzahl in der
+  Hauptwährungseinheit, also Euro), `date`, `currency`, `status`
+  (SUCCESSFUL|FAILED), `reference` und `transaction_code`.
+- Laut Beschreibung ist `transaction_code` der Code „des ursprünglichen
+  Verkaufs“. Ob es einen Eintrag je Auszahlung oder je Verkauf gibt, ist
+  offen; die Erweiterung fasst Einträge mit gleichem Datum und gleicher
+  `reference` zusammen.
+- `reference` enthält den Text aus dem Buchungstext des Girokontos, darin
+  die Auszahlungsnummer "PID<ziffern>" (von Leerzeichen umgeben).
+

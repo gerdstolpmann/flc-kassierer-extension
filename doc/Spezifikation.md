@@ -296,6 +296,37 @@ Wenn ein solcher PDF-Anhang erkannt wird, bietet die Erweiterung an,
 Buchungszeilen hinzuzufügen und/oder die Details des hochgeladenen
 Belegs anzupassen.
 
+Umsetzung:
+ - In der Tabelle steht unter dem Dateinamen die erkannte Art (z.B.
+   "SumUp-Gebührenrechnung 2026-11"). Der Beleg wird immer vorbelegt
+   hochgeladen; bei Rechnung und Kartenzahlungsbericht gibt es zusätzlich
+   ein Häkchen "Buchungszeilen erzeugen" (vorausgewählt).
+ - Voraussetzungen: SumUp-Token mit der Berechtigung "payouts.read" und
+   Merchant-Code in den Einstellungen; für Buchungszeilen das Bankkonto,
+   die Buchungskonten und das Projekt in easyVerein. Fehlt etwas, startet
+   der Auftrag nicht.
+ - Der Merchant-Code im Dateinamen muss zu dem in den Einstellungen
+   passen, sonst Fehler.
+ - Abgefragt werden die Auszahlungen mit Auszahlungsdatum im Monat des
+   Berichts (GET /v1.0/merchants/{merchant}/payouts mit start_date und
+   end_date). Gezählt werden nur Einträge mit type "PAYOUT", status
+   "SUCCESSFUL" und Währung EUR; andere Einträge (Abzüge für
+   Erstattungen, Chargebacks usw., fehlgeschlagene Auszahlungen) werden
+   mit einer Warnung im Protokoll übergangen. Gibt es im Monat keine
+   Auszahlung, ist das ein Fehler.
+ - Einträge mit gleichem Datum und gleicher `reference` gelten als eine
+   Auszahlung (falls die API je Verkauf einen Eintrag liefert). Die
+   Transaktionsnummer der Buchungszeile ist dann der `transaction_code`,
+   wenn die Auszahlung aus einem Eintrag besteht, sonst die PID-Nummer.
+ - Gibt es in easyVerein schon einen Beleg mit derselben Rechnungsnummer
+   (Fall 1) bzw. Referenznummer (Fall 2 und 3), wird nichts angelegt
+   (Fehler).
+ - Die Gebührensumme richtet sich nach dem Auszahlungsdatum und kann an
+   den Monatsgrenzen von der Rechnung abweichen; das wird dann in
+   easyVerein von Hand korrigiert.
+ - Beträge der Buchungszeilen sind negativ (Gebühren und Auszahlungen
+   verlassen das Verrechnungskonto); Belege haben positive Beträge.
+
 1. Fall: Eine Rechnung wird erkannt:
 
 Um die Details zu ermitteln, wird die payouts-API von SumUp aufgerufen.
@@ -316,7 +347,7 @@ Damit können diese Details im Beleg für easyVerein ausgefüllt werden:
  - tax_rate: 0 (SumUp berechnet keine Umsatzsteuer)
 
 Außerdem soll eine Buchungszeile erstellt werden:
- - Datum: das Datum der E-Mail
+ - Datum: das Datum der E-Mail (Europe/Berlin)
  - Bankkonto: "SumUp-Verrechnungskonto"
  - Buchungskonto: 68550 (Nebenkosten des Geldverkehrs)
  - Abteilung/Projekt: AVV
@@ -324,7 +355,7 @@ Außerdem soll eine Buchungszeile erstellt werden:
  - Transaktionsnummer: leer lassen
  - Verwendungszweck: "Rechnung SumUpInvoice-<jahr>-<monat>"
  - Zahler/Empfänger: "SumUp Limited"
- - Betrag: die Summe der Gebühren
+ - Betrag: die Summe der Gebühren, negativ
 
 2. Fall: Ein Auszahlungsbericht wird erkannt:
 
@@ -364,7 +395,32 @@ Der Beleg soll mit einem Betrag versehen werden, der dem Gesamt-
 Auszahlungsbetrag entspricht (`amount` - die Gebühren in `fee`
 bleiben unberücksichtigt).
 
-Außerdem müssen Buchungszeilen für das Verrechnungskonto erzeugt werden:
+Der Beleg gehört zur Buchung auf dem Girokonto, die easyVerein selbst aus
+den Kontodaten erzeugt; daher werden hier keine Buchungszeilen erzeugt.
+
+3. Fall: Ein Kartenzahlungsbericht wird erkannt.
+
+Mittels der payouts-API wird der Gesamt-Auszahlungsbetrag ermittelt.
+Damit wird folgender easyVerein-Beleg erzeugt:
+ - date: Das Datum der E-Mail
+ - description: fest "Auszahlung auf Girokonto"
+ - gross: true
+ - inv_number: leer lassen
+ - ref_number: "SumUpPayout-<jahr>-<monat>" (wie im Verwendungszweck der
+   Buchungszeilen, damit easyVerein sie verknüpfen kann)
+ - is_draft: true
+ - is_receipt: true
+ - kind: "expense"
+ - receiver: "Umbuchung"
+ - total_price: der Gesamt-Auszahlbetrag
+ - tax_rate: 0 (SumUp berechnet keine Umsatzsteuer)
+
+Dieser Beleg gehört zur Buchung auf dem Verrechnungskonto (daher
+"expense"), der Auszahlungsbericht aus Fall 2 zur Gutschrift auf dem
+Girokonto (daher "revenue").
+
+Außerdem werden Buchungszeilen für das Verrechnungskonto erzeugt (die
+Auszahlung verlässt das Verrechnungskonto):
 
 Für jede Auszahlung wird nach LOS eine Buchungszeile wie
 folgt erzeugt:
@@ -376,24 +432,7 @@ folgt erzeugt:
  - Transaktionsnummer: der "transaction_code" von SumUp
  - Verwendungszweck: "Auszahlung SumUpPayout-<jahr>-<monat>"
  - Zahler/Empfänger: "Umbuchung"
- - Betrag: der Gesamt-Auszahlungsbetrag
-
-3. Fall: Ein Kartenzahlungsbericht wird erkannt.
-
-Mittels der payouts-API wird der Gesamt-Auszahlungsbetrag ermittelt.
-Damit wird folgender easyVerein-Beleg erzeugt:
- - date: Das Datum der E-Mail
- - description: fest "Auszahlung auf Girokonto"
- - gross: true
- - inv_number: leer lassen
- - ref_number: "SumUpPayout-<jahr><monat>"
- - is_draft: true
- - is_receipt: true
- - kind: "expense"
- - receiver: "Umbuchung"
- - total_price: der Gesamt-Auszahlbetrag
- - tax_rate: 0 (SumUp berechnet keine Umsatzsteuer)
-
+ - Betrag: der Auszahlungsbetrag dieser Auszahlung, negativ
 
 # Unterseite "Dateien hochladen"
 
