@@ -41,6 +41,7 @@ export default defineConfig(({ mode }) => {
           index: resolve(root, 'pages/index.html'),
           settings: resolve(root, 'pages/settings/index.html'),
           'email-invoices': resolve(root, 'pages/email-invoices/index.html'),
+          'file-upload': resolve(root, 'pages/file-upload/index.html'),
           bookings: resolve(root, 'pages/bookings/index.html'),
           'mollie-invoices': resolve(root, 'pages/mollie-invoices/index.html'),
           'mollie-settlements': resolve(root, 'pages/mollie-settlements/index.html'),
