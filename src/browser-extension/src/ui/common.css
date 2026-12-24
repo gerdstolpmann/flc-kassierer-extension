@@ -138,3 +138,7 @@ dialog.json-overlay pre { max-height: 65vh; overflow: auto; background: #f6f8fa;
 }
 .drop-zone.active { border-color: var(--accent); background: #eef4fe; color: var(--fg); }
 .drop-zone p { margin: 0.25rem 0; }
+
+/* Umsatztabelle (Unterseite "SumUp-Umsätze") */
+table.sumup-sales input[type="text"] { width: 9rem; }
+table.sumup-sales select { max-width: 11rem; }

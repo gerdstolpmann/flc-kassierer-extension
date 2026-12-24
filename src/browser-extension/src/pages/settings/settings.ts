@@ -4,6 +4,7 @@ import {
   DEFAULT_DONE_KEYWORD,
   DEFAULT_MAIL_BRIDGE_URL,
   isValidKeyword,
+  isValidMerchantCode,
   loadSettings,
   saveSettings,
   mailBridgeOrigin,
@@ -24,6 +25,7 @@ async function render(): Promise<void> {
   app.replaceChildren(
     el('h1', {}, 'Einstellungen'),
     renderTokens(settings),
+    renderSumUp(settings.sumupMerchantCode),
     renderMailBridge(settings.mailBridge),
     await renderPermissions(),
   );
@@ -67,6 +69,38 @@ function renderTokens(settings: Settings): HTMLElement {
       if (value) patch[key] = value;
     }
     await saveSettings(patch);
+    await render();
+  });
+  return form;
+}
+
+/** Merchant-Code des SumUp-Kontos (kein Geheimnis, wird angezeigt). */
+function renderSumUp(merchantCode: string | undefined): HTMLElement {
+  const input = el('input', { type: 'text', id: 'sumup-merchant', value: merchantCode ?? '', placeholder: 'z.B. MH4H92C7', autocomplete: 'off' });
+  const error = el('p', { class: 'notice error', hidden: true });
+  const form = el(
+    'form',
+    {},
+    el(
+      'fieldset',
+      {},
+      el('legend', {}, 'SumUp'),
+      el('div', { class: 'field' }, el('label', { for: input.id }, 'Merchant-Code'), input, el('span', {}, statusLabel(!!merchantCode))),
+      el('p', { class: 'muted' }, 'Der Merchant-Code steht im SumUp-Dashboard unter dem Profil bzw. in den Kontodaten.'),
+      error,
+    ),
+    el('button', { type: 'submit', class: 'primary' }, 'SumUp speichern'),
+  );
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const value = input.value.trim().toUpperCase();
+    if (value && !isValidMerchantCode(value)) {
+      error.textContent = 'Der Merchant-Code besteht nur aus Buchstaben und Ziffern.';
+      error.hidden = false;
+      return;
+    }
+    if (value) await saveSettings({ sumupMerchantCode: value });
+    else await clearSetting('sumupMerchantCode');
     await render();
   });
   return form;

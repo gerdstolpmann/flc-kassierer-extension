@@ -22,6 +22,7 @@ export const PAGES: readonly PageLink[] = [
   { id: 'mollie-settlements', title: 'Mollie-Auszahlungsberichte holen', path: 'pages/mollie-settlements/index.html' },
   { id: 'pretix-tickets', title: 'Tickets holen', path: 'pages/pretix-tickets/index.html' },
   { id: 'mollie-reconcile', title: 'Abgleich Mollie', path: 'pages/mollie-reconcile/index.html' },
+  { id: 'sumup-sales', title: 'SumUp-Umsätze', path: 'pages/sumup-sales/index.html' },
   { id: 'settings', title: 'Einstellungen', path: 'pages/settings/index.html' },
 ];
 

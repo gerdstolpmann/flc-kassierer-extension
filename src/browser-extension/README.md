@@ -131,6 +131,7 @@ src/
     mollie-settlements/   Unterseite „Mollie-Auszahlungsberichte holen“
     pretix-tickets/       Unterseite „Tickets holen“
     mollie-reconcile/     Unterseite „Abgleich Mollie“ (mit freigegebenen Rücklagen)
+    sumup-sales/          Unterseite „SumUp-Umsätze“
 ```
 
 ### Web-Requests und CORS

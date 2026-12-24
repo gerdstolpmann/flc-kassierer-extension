@@ -12,6 +12,9 @@ const STORAGE_KEY = 'bookings';
 /** Bankkonto in easyVerein für das Guthaben bei Mollie. */
 export const MOLLIE_BANK_ACCOUNT = 'Mollie-Verrechnungskonto';
 
+/** Bankkonto in easyVerein für das Guthaben bei SumUp. */
+export const SUMUP_BANK_ACCOUNT = 'SumUp-Verrechnungskonto';
+
 /** Abteilung/Projekt (Kurzname) für die Mollie-Buchungen. */
 export const MOLLIE_PROJECT = 'AVV';
 
