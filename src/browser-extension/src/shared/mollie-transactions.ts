@@ -3,13 +3,14 @@
  *
  * Mollie kann in dieser Liste nicht suchen und liefert sie nur neueste
  * zuerst; `from` blättert zu älteren Transaktionen. Daher werden einmal
- * alle Transaktionen (aller Typen) geladen und in `chrome.storage.local`
+ * alle Transaktionen (aller Typen) geladen und im Speicher des Mandanten
  * gespeichert. Später werden von vorne nur die neuen geladen, bis eine
  * bekannte Transaktion kommt. Wurde das erste Laden abgebrochen, wird es ab
  * der ältesten gespeicherten Transaktion fortgesetzt.
  */
 import type { MollieBalanceTransaction, MollieClient } from '../api/mollie';
 import type { Sphere } from './bookings';
+import { getItem, setItem } from './storage';
 
 const STORAGE_KEY = 'mollieTransactions';
 const BOOKED_KEY = 'mollieBookedTransactions';
@@ -23,7 +24,7 @@ interface StoredTransactions {
 }
 
 async function load(): Promise<StoredTransactions> {
-  const stored = (await chrome.storage.local.get(STORAGE_KEY))[STORAGE_KEY] as StoredTransactions | undefined;
+  const stored = await getItem<StoredTransactions>(STORAGE_KEY);
   if (!stored || !Array.isArray(stored.transactions)) {
     return { transactions: [], complete: false, updatedAt: '' };
   }
@@ -31,7 +32,7 @@ async function load(): Promise<StoredTransactions> {
 }
 
 async function save(data: StoredTransactions): Promise<void> {
-  await chrome.storage.local.set({ [STORAGE_KEY]: { ...data, updatedAt: new Date().toISOString() } });
+  await setItem(STORAGE_KEY, { ...data, updatedAt: new Date().toISOString() });
 }
 
 /** Gespeicherte Transaktionen ohne Aktualisierung (neueste zuerst). */
@@ -154,7 +155,7 @@ export interface BookingDetails {
 
 /** Transaktionen, für die schon eine Buchungszeile angelegt wurde. */
 export async function loadBookedTransactions(): Promise<Map<string, BookedTransaction>> {
-  const stored = (await chrome.storage.local.get(BOOKED_KEY))[BOOKED_KEY] as
+  const stored = (await getItem(BOOKED_KEY)) as
     | Record<string, BookedTransaction>
     | string[]
     | undefined;
@@ -164,7 +165,7 @@ export async function loadBookedTransactions(): Promise<Map<string, BookedTransa
 }
 
 async function saveBookedTransactions(booked: Map<string, BookedTransaction>): Promise<void> {
-  await chrome.storage.local.set({ [BOOKED_KEY]: Object.fromEntries(booked) });
+  await setItem(BOOKED_KEY, Object.fromEntries(booked));
 }
 
 /** Merkt sich eine Transaktion als gebucht (für die Rechnung `invoice`). */

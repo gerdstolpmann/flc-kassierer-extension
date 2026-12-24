@@ -9,7 +9,7 @@ import { byId, el } from '../../ui/dom';
 import { renderLayout } from '../../ui/layout';
 import { createTask } from '../../ui/task';
 
-renderLayout('file-upload');
+const layout = renderLayout('file-upload');
 
 const app = byId('app');
 
@@ -198,4 +198,4 @@ function formatSize(bytes: number): string {
     : `${(bytes / 1024 / 1024).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB`;
 }
 
-void main();
+void layout.then(main);

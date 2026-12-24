@@ -14,7 +14,7 @@ import { RESERVE_RELEASE_TYPES, findReserveReleases, reserveReleasesSection } fr
  * haben oder zu keiner Rechnung in easyVerein passen.
  */
 
-renderLayout('mollie-reconcile');
+const layout = renderLayout('mollie-reconcile');
 
 const app = byId('app');
 
@@ -220,4 +220,4 @@ function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-void main();
+void layout.then(main);

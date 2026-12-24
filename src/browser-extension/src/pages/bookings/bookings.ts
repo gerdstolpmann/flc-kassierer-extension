@@ -27,7 +27,7 @@ import { createTask } from '../../ui/task';
  * pro Bankkonto zum händischen Import in easyVerein.
  */
 
-renderLayout('bookings');
+const layout = renderLayout('bookings');
 
 const app = byId('app');
 
@@ -347,4 +347,4 @@ function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-void main();
+void layout.then(main);

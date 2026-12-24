@@ -28,11 +28,20 @@ body { margin: 0; }
   background: var(--fg);
   color: #fff;
 }
-#app-header .brand { font-weight: 600; }
+#app-header .brand { font-weight: 600; white-space: nowrap; }
 #app-header nav { display: flex; gap: 1rem; flex-wrap: wrap; }
 #app-header nav a { color: #c9d1d9; text-decoration: none; padding: 0.25rem 0; }
 #app-header nav a:hover { color: #fff; }
 #app-header nav a.active { color: #fff; border-bottom: 2px solid #fff; }
+#app-header .tenant {
+  color: var(--fg);
+  font-weight: 700;
+  font-size: 1.05rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--radius);
+  white-space: nowrap;
+}
+#app-header .close-tenant { margin-left: auto; white-space: nowrap; }
 
 main {
   max-width: 960px;
@@ -142,3 +151,12 @@ dialog.json-overlay pre { max-height: 65vh; overflow: auto; background: #f6f8fa;
 /* Umsatztabelle (Unterseite "SumUp-Umsätze") */
 table.sumup-sales input[type="text"] { width: 9rem; }
 table.sumup-sales select { max-width: 11rem; }
+
+/* Mandantenverwaltung (Startseite) */
+.tenant-list { list-style: none; padding: 0; }
+.tenant-list li { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
+.tenant-list .swatch { width: 1.25rem; height: 1.25rem; border-radius: 50%; border: 1px solid var(--border); flex: none; }
+.tenant-list .name { font-weight: 600; min-width: 10rem; }
+.tenant-list .current { color: var(--ok); }
+.colors { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.colors label { display: flex; align-items: center; gap: 0.25rem; padding: 0.25rem 0.5rem; border-radius: var(--radius); border: 1px solid var(--border); cursor: pointer; }

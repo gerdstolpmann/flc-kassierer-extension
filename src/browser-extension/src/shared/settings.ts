@@ -1,7 +1,11 @@
 /**
- * Zugriff auf die Einstellungen (API-Token, E-Mail-Postfach) in
- * `chrome.storage.local`.
+ * Zugriff auf die Einstellungen (API-Token, E-Mail-Postfach) des geöffneten
+ * Mandanten. Token und das Passwort des Postfachs werden mit dem Schlüssel
+ * des Mandanten verschlüsselt gespeichert (siehe ./tenants.ts), alles
+ * andere unverschlüsselt.
  */
+import { getItems, removeItems, setItems } from './storage';
+import { decryptString, encryptString, isEncrypted, requireTenant, type Encrypted } from './tenants';
 
 /**
  * Zugang zum Dienst mail-bridge (src/mail-bridge), der das IMAP-Postfach
@@ -68,17 +72,47 @@ const KEYS: (keyof Settings)[] = [
   'mailBridge',
 ];
 
+const TOKEN_KEYS = Object.keys(TOKEN_LABELS) as TokenKey[];
+
+/** So liegt das Postfach im Speicher: Passwort verschlüsselt. */
+type StoredMailBridge = Omit<MailBridgeSettings, 'password'> & { password: Encrypted | '' };
+
 export async function loadSettings(): Promise<Settings> {
-  return (await chrome.storage.local.get(KEYS)) as Settings;
+  const { key } = await requireTenant();
+  const stored = await getItems(KEYS);
+  const settings: Settings = {};
+  for (const k of TOKEN_KEYS) {
+    const value = stored[k];
+    if (isEncrypted(value)) settings[k] = await decryptString(key, value);
+  }
+  if (typeof stored.sumupMerchantCode === 'string') settings.sumupMerchantCode = stored.sumupMerchantCode;
+  const bridge = stored.mailBridge as StoredMailBridge | undefined;
+  if (bridge && typeof bridge === 'object') {
+    settings.mailBridge = { ...bridge, password: isEncrypted(bridge.password) ? await decryptString(key, bridge.password) : '' };
+  }
+  return settings;
 }
 
 /** Speichert die übergebenen Werte; nicht angegebene Werte bleiben erhalten. */
 export async function saveSettings(patch: Partial<Settings>): Promise<void> {
-  await chrome.storage.local.set(patch);
+  const { key } = await requireTenant();
+  const stored: Record<string, unknown> = {};
+  for (const [k, value] of Object.entries(patch) as [keyof Settings, Settings[keyof Settings]][]) {
+    if (value === undefined) continue;
+    if ((TOKEN_KEYS as string[]).includes(k)) {
+      stored[k] = await encryptString(key, value as string);
+    } else if (k === 'mailBridge') {
+      const bridge = value as MailBridgeSettings;
+      stored[k] = { ...bridge, password: bridge.password ? await encryptString(key, bridge.password) : '' } satisfies StoredMailBridge;
+    } else {
+      stored[k] = value;
+    }
+  }
+  await setItems(stored);
 }
 
 export async function clearSetting(key: keyof Settings): Promise<void> {
-  await chrome.storage.local.remove(key);
+  await removeItems(key);
 }
 
 /** Prüft die Form eines SumUp-Merchant-Codes (Buchstaben und Ziffern). */

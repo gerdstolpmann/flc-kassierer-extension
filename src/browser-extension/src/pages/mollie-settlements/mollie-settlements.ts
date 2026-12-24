@@ -15,7 +15,7 @@ import { createTask } from '../../ui/task';
  * den ersten Schritt, den zweiten erfasst der Kassierer von Hand.
  */
 
-renderLayout('mollie-settlements');
+const layout = renderLayout('mollie-settlements');
 
 const app = byId('app');
 
@@ -201,4 +201,4 @@ function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-void main();
+void layout.then(main);
