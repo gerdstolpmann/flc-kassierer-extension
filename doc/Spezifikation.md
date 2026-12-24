@@ -81,6 +81,14 @@ als "chrome.storage" gespeichert. Nachdem die Token einmal eingegeben
 sind, wird nur angezeigt, dass sie vorhanden sind (wie Passwort-Feld).
 Man kann sie aber jederzeit überschreiben.
 
+Die Eingabefelder für Token und das Passwort des Postfachs sollen nicht
+mit dem Passwort-Manager des Browsers zusammenwirken (kein Angebot zum
+Speichern oder Ausfüllen). Sie sind daher keine Passwort-Felder
+(type="password"), sondern Textfelder, deren Zeichen per CSS
+(-webkit-text-security) verdeckt werden. Auf der Startseite (Passwort des
+Mandanten) bleiben es Passwort-Felder, damit der Passwort-Manager dort
+helfen kann.
+
 Folgende Token können eingegeben werden:
  - pretix-Token
  - Mollie-Token (ein Organisations-Token mit den Berechtigungen

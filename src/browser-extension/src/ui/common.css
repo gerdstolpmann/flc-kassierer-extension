@@ -160,3 +160,6 @@ table.sumup-sales select { max-width: 11rem; }
 .tenant-list .current { color: var(--ok); }
 .colors { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .colors label { display: flex; align-items: center; gap: 0.25rem; padding: 0.25rem 0.5rem; border-radius: var(--radius); border: 1px solid var(--border); cursor: pointer; }
+
+/* Verdeckte Eingabe ohne type="password" (siehe Einstellungen) */
+input.secret { -webkit-text-security: disc; }
