@@ -28,7 +28,7 @@ const SALES_BILLING_ACCOUNTS: { number: string; name: string; sphere: Sphere }[]
   { number: '40901', name: 'Erlöse aus Verkauf', sphere: 'geschaeft' },
   { number: '42050', name: 'Erlöse aus Veranstaltungen', sphere: 'geschaeft' },
   { number: '48300', name: 'Sonstige betriebliche Erträge', sphere: 'geschaeft' },
-  { number: '66490', name: 'nicht abzugsfähige Ausgaben', sphere: 'ideell' },
+  { number: '66490', name: 'nicht abzugsfähige Ausgaben', sphere: 'liebhaberei' },
 ];
 const DEFAULT_BILLING_ACCOUNT = '40901';
 
