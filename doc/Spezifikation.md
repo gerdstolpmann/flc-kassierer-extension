@@ -723,6 +723,7 @@ Außerdem kann ein Buchungskonto angegeben werden:
  - 42011 - Eintrittsgelder Ticket-Shop
  - 42051 - Erlöse aus Veranstaltungen Ticket-Shop
  - 40902 - Erlöse aus Verkauf Ticket-Shop
+ - 66490 - nicht abzugsfähige Ausgaben
 
 Außerdem kann ein Projekt angegeben werden - dies ist aber optional.
 Die Liste wird von easyVerein bezogen (bzw. aus dem Cache). Wenn
@@ -1114,9 +1115,10 @@ Diese hat die Spalten:
     * 40901 - "Erlöse aus Verkauf"
     * 42050 - "Erlöse aus Veranstaltungen"
     * 48300 - "Sonstige betriebliche Erträge"
+    * 66490 - "nicht abzugsfähige Ausgaben"
  - Projekt (kann leer sein)
  - Sphäre
-   (bei 40000 und 40500 auf "Ideeller Bereich" vorbelegt, sonst auf
+   (bei 40000, 40500 und 66490 auf "Ideeller Bereich" vorbelegt, sonst auf
    "Wirtschaftlicher Geschäftsbetrieb")
  - Status: "✓ vorhanden", wenn es in easyVerein schon eine Rechnung mit
    der Referenznummer der Zeile gibt (siehe unten), bzw. "✓ gebucht (ohne
