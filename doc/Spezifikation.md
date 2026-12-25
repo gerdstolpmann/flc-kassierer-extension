@@ -563,7 +563,7 @@ Bankkonto "Verrechnung Umsatzsteuer" existiert. Wenn nicht, wird eine
 Fehlermeldung angezeigt und abgebrochen. (Die Prüfung erfolgt nach dem
 Klick auf "LOS", bevor die erste Rechnung hochgeladen wird.)
 
-Es wird ein Eigenbeleg in easyVerein als Entwurf angelegt.
+Es wird ein Beleg in easyVerein als Entwurf angelegt.
 
  - date: Das Datum der Rechnung
  - description: fest "Umsatzsteuer nach §13b Umsatzsteuergesetz"
@@ -571,11 +571,14 @@ Es wird ein Eigenbeleg in easyVerein als Entwurf angelegt.
  - inv_number: die abgeleitete Rechnungsnummer mit angehängtem String "-TAX"
  - is_draft: true
  - is_receipt: false
- - kind: "selfIssuedReceipt" (camelCase, anders als "expense")
+ - kind: "revenue". Das ist kontraintuitiv, entspricht aber dem
+   (positiven) Vorzeichen der Buchungszeile: So wird das Konto 38162 im
+   Positiven geführt, und beim späteren Begleichen der Umsatzsteuer kann
+   eine Ausgabe hinzugefügt werden. Als "selfIssuedReceipt" hätte der
+   Beleg das falsche Vorzeichen.
  - total_price: siehe unten
  - tax_rate: 0 (keine Umsatzsteuer auf Umsatzsteuer)
- - receiver: fest "FLC Frankfurter Leder Club e.V." (der Verein selbst;
-   die API verlangt auch bei Eigenbelegen einen Empfänger)
+ - receiver: fest "FLC Frankfurter Leder Club e.V." (der Verein selbst)
 
 Der Betrag des Belegs ist 19% des in der Mollie-Rechnung ausgewiesenen Betrags,
 kaufmännisch auf Cent gerundet, d.h. total_price wird auf diesen Wert gesetzt.

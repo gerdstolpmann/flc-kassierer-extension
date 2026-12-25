@@ -128,13 +128,13 @@ async function main(): Promise<void> {
     app.append(el('p', { class: 'notice error' }, `Der Abgleich mit easyVerein ist fehlgeschlagen: ${checkFailed}`));
   }
 
-  // Zusatzfunktion: Eigenbeleg über die Umsatzsteuer nach §13b UStG (Mollie
+  // Zusatzfunktion: Beleg über die Umsatzsteuer nach §13b UStG (Mollie
   // sitzt in den Niederlanden, die Steuer schuldet der Verein).
   const withVat = el('input', { type: 'checkbox', id: 'with-vat' });
   const taskContainer = el(
     'div',
     {},
-    el('p', {}, el('label', {}, withVat, ` Zusätzlich Eigenbeleg über ${VAT_RATE_PERCENT} % Umsatzsteuer nach §13b UStG anlegen`)),
+    el('p', {}, el('label', {}, withVat, ` Zusätzlich Beleg über ${VAT_RATE_PERCENT} % Umsatzsteuer nach §13b UStG anlegen`)),
   );
   app.append(el('p', {}, 'Jetzt ausgewählte Rechnungen nach easyVerein hochladen?'), taskContainer);
 
@@ -192,7 +192,7 @@ async function main(): Promise<void> {
           if (withVat.checked) {
             const vat = vatAmount(inv.grossAmount);
             const vatNumber = `${inv.invoiceNumber}-TAX`;
-            log.info(`${label}: lege Eigenbeleg ${vatNumber} über ${formatEuro(vat)} Umsatzsteuer an …`);
+            log.info(`${label}: lege Beleg ${vatNumber} über ${formatEuro(vat)} Umsatzsteuer an …`);
             const vatId = await easyVerein.createInvoiceWithItems(
               {
                 date: inv.issuedAt,
@@ -201,9 +201,12 @@ async function main(): Promise<void> {
                 inv_number: vatNumber,
                 is_draft: true,
                 is_receipt: false,
-                kind: 'selfIssuedReceipt',
-                // Ein Eigenbeleg ist an den Verein selbst gerichtet; die API
-                // verlangt den Empfänger trotzdem.
+                // Einnahme, passend zum positiven Betrag der Buchungszeile: So
+                // bleibt das Konto 38162 im Plus, und das spätere Begleichen
+                // der Umsatzsteuer wird als Ausgabe gebucht. Als
+                // selfIssuedReceipt hätte der Beleg das falsche Vorzeichen.
+                kind: 'revenue',
+                // Der Beleg ist an den Verein selbst gerichtet.
                 receiver: SELF_RECEIPT_RECEIVER,
                 tax_rate: 0, // keine Umsatzsteuer auf die Umsatzsteuer
                 total_price: vat,
@@ -220,7 +223,7 @@ async function main(): Promise<void> {
                 },
               ],
             );
-            log.info(`${label}: Eigenbeleg ${vatNumber} als Entwurf ${vatId} angelegt.`);
+            log.info(`${label}: Beleg ${vatNumber} als Entwurf ${vatId} angelegt.`);
             bookings.push({
               date: inv.issuedAt,
               bankAccount: VAT_BANK_ACCOUNT,
