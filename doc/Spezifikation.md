@@ -189,9 +189,12 @@ Abteilung/Projekt wird nur als Kurzname angezeigt. Die möglichen
 Abteilungen/Projekte können von easyVerein über die booking-project-API
 bezogen werden. Abteilung/Projekt wird in der Tabelle als Dropdown angezeigt.
 
-Sphären gibt es drei: "Ideeller Bereich", "Vermögensverwaltung" und
-"Wirtschaftlicher Geschäftsbetrieb". Diese sollen als Dropdown mit Label
-"Ideell", "Vermögen" und "Geschäft" angezeigt werden.
+Sphären gibt es vier: "Ideeller Bereich", "Vermögensverwaltung",
+"Wirtschaftlicher Geschäftsbetrieb" und "Wirtschaftlicher
+Geschäftsbetrieb 1". Diese sollen als Dropdown mit Label "Ideell",
+"Vermögen", "Geschäft" und "Liebhaberei" angezeigt werden. Auf
+"Wirtschaftlicher Geschäftsbetrieb 1" werden alle nicht abzugsfähigen
+Betriebsausgaben gebucht.
 
 Der Betrag wird mit Vorzeichen eingetragen: Einnahmen positiv, Ausgaben
 negativ. Die Unterseiten, die Buchungen hinzufügen, legen das Vorzeichen
@@ -240,8 +243,9 @@ Die CSV-Dateien sollen folgendes Format haben:
  - "IBAN des Gegenkontos": wird nicht befüllt (Leerstring)
  - "BIC des Gegenkontos": wird nicht befüllt (Leerstring)
  - Abteilung/Projekt: dies ist der Kurzname
- - SKR 42 Sphäre: "Ideeller Bereich", "Vermögensverwaltung" oder
-   "Wirtschaftlicher Geschäftsbetrieb"
+ - SKR 42 Sphäre: "Ideeller Bereich", "Vermögensverwaltung",
+   "Wirtschaftlicher Geschäftsbetrieb" oder "Wirtschaftlicher
+   Geschäftsbetrieb 1"
 
 
 # Unterseite "E-Mail-Rechnungen hochladen"
@@ -723,6 +727,7 @@ Außerdem kann ein Buchungskonto angegeben werden:
  - 42011 - Eintrittsgelder Ticket-Shop
  - 42051 - Erlöse aus Veranstaltungen Ticket-Shop
  - 40902 - Erlöse aus Verkauf Ticket-Shop
+ - 66490 - nicht abzugsfähige Ausgaben
 
 Außerdem kann ein Projekt angegeben werden - dies ist aber optional.
 Die Liste wird von easyVerein bezogen (bzw. aus dem Cache). Wenn
@@ -1114,9 +1119,11 @@ Diese hat die Spalten:
     * 40901 - "Erlöse aus Verkauf"
     * 42050 - "Erlöse aus Veranstaltungen"
     * 48300 - "Sonstige betriebliche Erträge"
+    * 66490 - "nicht abzugsfähige Ausgaben"
  - Projekt (kann leer sein)
  - Sphäre
-   (bei 40000 und 40500 auf "Ideeller Bereich" vorbelegt, sonst auf
+   (bei 40000 und 40500 auf "Ideeller Bereich", bei 66490 auf
+   "Wirtschaftlicher Geschäftsbetrieb 1" vorbelegt, sonst auf
    "Wirtschaftlicher Geschäftsbetrieb")
  - Status: "✓ vorhanden", wenn es in easyVerein schon eine Rechnung mit
    der Referenznummer der Zeile gibt (siehe unten), bzw. "✓ gebucht (ohne

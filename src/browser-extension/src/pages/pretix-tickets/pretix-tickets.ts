@@ -30,6 +30,7 @@ const TICKET_BILLING_ACCOUNTS = [
   { number: '42011', name: 'Eintrittsgelder Ticket-Shop' },
   { number: '42051', name: 'Erlöse aus Veranstaltungen Ticket-Shop' },
   { number: '40902', name: 'Erlöse aus Verkauf Ticket-Shop' },
+  { number: '66490', name: 'nicht abzugsfähige Ausgaben' },
 ];
 
 /** Vorbelegung des Projekts aus dem Kurznamen der Veranstaltung. */

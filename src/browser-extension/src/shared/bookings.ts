@@ -25,6 +25,8 @@ export const SPHERES = {
   ideell: 'Ideeller Bereich',
   vermoegen: 'Vermögensverwaltung',
   geschaeft: 'Wirtschaftlicher Geschäftsbetrieb',
+  /** Für alle nicht abzugsfähigen Betriebsausgaben. */
+  liebhaberei: 'Wirtschaftlicher Geschäftsbetrieb 1',
 } as const;
 
 export type Sphere = keyof typeof SPHERES;
@@ -34,6 +36,7 @@ export const SPHERE_LABELS: Record<Sphere, string> = {
   ideell: 'Ideell',
   vermoegen: 'Vermögen',
   geschaeft: 'Geschäft',
+  liebhaberei: 'Liebhaberei',
 };
 
 export interface Booking {
