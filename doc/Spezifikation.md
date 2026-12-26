@@ -1297,4 +1297,15 @@ geladen.
 
 Es gibt auch einen Knopf "VORLAGE LÖSCHEN". Dies löscht die im Feld
 Title genannte Vorlange (soweit existent).
+
+Umsetzung:
+ - Die Vorlagen werden je Mandant gespeichert und im Dropdown nach Titel
+   sortiert.
+ - Das Laden einer Vorlage überschreibt Titel, Beschreibung und Inhalt;
+   Belegdatum und Betrag bleiben.
+ - Unter den Knöpfen steht, was passiert ist (gespeichert, überschrieben,
+   geladen, gelöscht, keine Vorlage mit diesem Titel).
+ - Ohne Titel kann keine Vorlage gespeichert werden.
+ - Vor dem Löschen wird nachgefragt. Wird die ausgewählte Vorlage
+   gelöscht, steht das Dropdown wieder auf "(keine)".
  
