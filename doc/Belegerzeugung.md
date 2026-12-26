@@ -40,3 +40,17 @@ halber immer als Ausgabe gelten.
 
 Der Inhalt des PDF-Dokumentes wird im Markdown-Format angegeben.
 Das PDF soll Format A4 haben.
+
+Umsetzung:
+ - Unterstützt werden Überschriften (`#` bis `######`), Absätze, **fett**,
+   *kursiv*, ~~durchgestrichen~~, Links, Listen (mit `-` oder `1.`, auch
+   verschachtelt), Zitate (`>`), Code, Tabellen (Spaltenausrichtung mit
+   `:`) und Linien (`---`). HTML im Markdown wird nicht ausgewertet.
+ - Ein einfacher Zeilenumbruch bleibt im PDF erhalten; eine Leerzeile
+   beginnt einen neuen Absatz.
+ - Schrift ist Roboto (bei pdfmake enthalten).
+ - Die erste Seite des Briefbogens wird unter jede Seite gelegt; der
+   Briefbogen wird dabei auf A4 skaliert. Die Ränder des Textbereichs
+   gelten für jede Seite.
+ - Briefbogen und Ränder werden je Mandant in den Einstellungen
+   gespeichert, der Zähler der Belegnummern ebenfalls je Mandant.

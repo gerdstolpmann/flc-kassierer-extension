@@ -18,6 +18,24 @@ function manifestPlugin(target: Target): Plugin {
   };
 }
 
+/**
+ * pdfmake bringt ein fertiges Bundle mit, das `globalThis` hilfsweise über
+ * `Function("return this")()` ermittelt. Das wird nie ausgeführt (es gibt
+ * globalThis), gilt aber bei der Prüfung durch Mozilla als eval. Daher
+ * durch `globalThis` ersetzen.
+ */
+function noFunctionConstructor(): Plugin {
+  const pattern = /(?:new\s+)?Function\((["'`])return this\1\)\(\)/g;
+  return {
+    name: 'flc-no-function-constructor',
+    transform(code, id) {
+      if (!id.includes('/node_modules/pdfmake/')) return null;
+      const replaced = code.replace(pattern, 'globalThis');
+      return replaced === code ? null : { code: replaced, map: null };
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   if (mode !== 'chrome' && mode !== 'firefox') {
     throw new Error('Bitte mit --mode chrome oder --mode firefox bauen.');
@@ -26,7 +44,7 @@ export default defineConfig(({ mode }) => {
   return {
     root,
     base: './',
-    plugins: [manifestPlugin(target)],
+    plugins: [manifestPlugin(target), noFunctionConstructor()],
     build: {
       outDir: resolve(import.meta.dirname, 'dist', target),
       emptyOutDir: true,
@@ -34,6 +52,9 @@ export default defineConfig(({ mode }) => {
       modulePreload: false,
       assetsInlineLimit: 0,
       sourcemap: true,
+      // pdfmake samt Schriften und pdf-lib bilden ein Paket von gut 2 MB;
+      // es wird nur auf den Seiten mit Belegerzeugung geladen.
+      chunkSizeWarningLimit: 2500,
       target: 'es2022',
       rolldownOptions: {
         input: {
@@ -42,6 +63,7 @@ export default defineConfig(({ mode }) => {
           settings: resolve(root, 'pages/settings/index.html'),
           'email-invoices': resolve(root, 'pages/email-invoices/index.html'),
           'file-upload': resolve(root, 'pages/file-upload/index.html'),
+          'self-receipt': resolve(root, 'pages/self-receipt/index.html'),
           'sumup-sales': resolve(root, 'pages/sumup-sales/index.html'),
           bookings: resolve(root, 'pages/bookings/index.html'),
           'mollie-invoices': resolve(root, 'pages/mollie-invoices/index.html'),

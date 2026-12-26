@@ -16,8 +16,14 @@
   "devDependencies": {
     "@types/chrome": "^0.3.10",
     "@types/node": "^22.20.8",
+    "@types/pdfmake": "^0.3.6",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "web-ext": "^10.10.0"
+  },
+  "dependencies": {
+    "markdown-it": "^15.2.1",
+    "pdf-lib": "^1.17.1",
+    "pdfmake": "^0.3.16"
   }
 }

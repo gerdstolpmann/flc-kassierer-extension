@@ -163,3 +163,10 @@ table.sumup-sales select { max-width: 11rem; }
 
 /* Verdeckte Eingabe ohne type="password" (siehe Einstellungen) */
 input.secret { -webkit-text-security: disc; }
+
+/* Freier Eigenbeleg */
+.field-block { display: grid; gap: 0.25rem; margin: 1rem 0 0.5rem; }
+.field-block textarea { width: 100%; box-sizing: border-box; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9rem; }
+.placeholder-help .scroll { max-height: 12rem; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem 0.75rem; }
+.placeholders { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0 0 0.5rem; }
+.placeholders dd { margin: 0; }

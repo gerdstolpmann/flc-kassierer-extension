@@ -113,6 +113,11 @@ Außerdem:
    ist der Schlüssel, unter dem Thunderbird das Schlagwort als IMAP-Keyword
    speichert (für das Schlagwort "ERLEDIGT" meist "erledigt"). Leer heißt:
    kein Schlagwort setzen.
+ - Briefbogen für die Belegerzeugung (PDF, höchstens 2 MB) und die Ränder
+   des Textbereichs in cm (oben, rechts, unten, links; vorgeschlagen 4,5 /
+   2 / 2,5 / 2,5). Siehe [Belegerzeugung](Belegerzeugung.md). Der
+   Briefbogen kann gelöscht werden. "Probeseite anzeigen" erzeugt mit den
+   eingegebenen (auch noch nicht gespeicherten) Werten eine Beispielseite.
 
 # Generelles Layout der Funktions-Unterseiten
 
@@ -1255,3 +1260,17 @@ Bei "LOS" wird der Beleg nach easyVerein hochgeladen:
 
 Außerdem wird eine Belegzeile hinzugefügt, mit Titel, Beschreibung und dem
 Absolutwert des Betrags.
+
+Umsetzung:
+ - Neben dem Belegdatum wird die nächste Belegnummer angezeigt; vergeben
+   wird sie erst bei "LOS". Die Vorschau zeigt diese Nummer.
+ - Vor dem Anlegen wird geprüft, ob es die Nummer in easyVerein schon gibt
+   (z.B. weil der Mandant neu angelegt wurde); dann wird sie übersprungen
+   (mit Warnung im Protokoll) und die nächste genommen.
+ - Der Zähler wird erhöht, sobald der Beleg in easyVerein angelegt ist,
+   auch wenn danach das Hochladen des PDFs scheitert.
+ - Das PDF wird als `<belegnummer>.pdf` hochgeladen.
+ - Die Vorschau öffnet das PDF in einem neuen Tab im PDF-Betrachter des
+   Browsers.
+ - Das Inhaltsfeld ist mit einer Vorlage vorbelegt, die die Platzhalter
+   verwendet.
