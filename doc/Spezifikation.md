@@ -1309,3 +1309,105 @@ Umsetzung:
  - Vor dem Löschen wird nachgefragt. Wird die ausgewählte Vorlage
    gelöscht, steht das Dropdown wieder auf "(keine)".
  
+# Unterseite "Auswertung Sphäre/Projekt/Konto"
+
+Hierfür wird das easyVerein-Token benötigt.
+
+Der Auftrag wird angegeben, indem ein Geschäftsjahr eingegeben wird.
+Mögliche Geschäftsjahre sind 2026 und die folgenden Jahre bis zum
+Jahr, indem die Seite aufgerufen wird.
+
+Nach dem Drücken des "LOS"-Buttons werden die Buchungsdaten aus easyVerein
+abgerufen, die in das Jahr fallen und wie folgt aggregiert. Dabei entsteht
+ein strukturierter Bericht mit drei Schachtelebenen:
+ - Sphäre
+ - Projekt
+ - Buchungskonto
+
+Hierbei steht S für die Menge der im Geschäftsjahr vorkommenden Sphären.
+P(s) steht für die im Geschäftsjahr und Sphäre s ∈ S vorkommenden Projekte,
+wobei auch "ohne Projekt" als ein Element hinzukommt. K(p,s) steht für
+die im Geschäftsjahr vorkommenden Buchungskonten, die eine Zuordnung zu
+dem Projekt aus p ∈ P(s) und der Sphäre s ∈ S haben.
+
+Für jede Sphäre s ∈ S soll ein Sphärenbericht angefertigt werden. Die
+Sphärenberichte werden untereinander ausgegeben.
+
+Ein Sphärenbericht für s sieht so aus:
+ - Einnahmen in Sphäre: die Summe aller positiven Beträge in Buchungen
+   mit Zuordnung zu s
+ - Ausgaben in Sphäre: der Absolutwert der Summe aller negativen Beträge
+   in Buchungen mit Zuordnung zu s
+ - Tabelle mit Projektergebnissen für alle Projekte p ∈ P(s)
+ - Liste mit Projektberichten für alle Projekte p ∈ P(s). Diese werden
+   untereinander ausgegeben.
+
+Die Tabelle mit Projektergebissen enthält Zeilen für die Projekte
+p ∈ P(s), und aggregiert jeweils Einnahmen und Ausgaben. Der Überschuss
+wird auch angegeben (Einnahme minus Ausgabe).
+
+Ein Projektbericht für s und p sieht so aus:
+ - Einnahmen in Projekt: die Summe aller positiven Beträge in Buchungen
+   mit Zuordnung zu s und p
+ - Ausgaben in Projekt: der Absolutwert der Summe aller negativen Beträge
+   in Buchungen mit Zuordnung zu s und p
+ - Tabelle mit Kontenberichten für alle Konten k ∈ K(p,s)
+
+Ein Kontobericht für s, p und k sieht so aus:
+ - Einnahmen in Konto: die Summe aller positiven Beträge in Buchungen
+   mit Zuordnung zu s, p und k
+ - Ausgaben in Konto: der Absolutwert der Summe aller negativen Beträge
+   in Buchungen mit Zuordnung zu s, p und k
+ - Überschuss: Einnahmen minus Ausgaben
+
+Beispielsweise könnte der Bericht so aussehen:
+```
+# Ideeller Bereich
+
+Einnahmen in Sphäre: 100 €
+Ausgaben in Sphäre: 80 €
+
+|---------------|-----------|----------|-------------|
+| Projekt       | Einnahmen | Ausgaben | Überschuss  |
+|---------------|-----------|----------|-------------|
+| Ohne Projekt  |     10,00 |     5,00 |        5,00 |
+| AVV           |     90,00 |    75,00 |       15,00 |
+|---------------|-----------|----------|-------------|
+
+## Ohne Projekt
+
+Einnahmen in Ohne Projekt: 10 €
+Ausgaben in Ohne Projekt: 5 €
+
+|-------|-------------------------|-----------|----------|-------------|
+| Konto | Name                    | Einnahmen | Ausgaben | Überschuss  |
+|-------|-------------------------|-----------|----------|-------------|
+| 40000 | Mitgliedsbeiträge       |     10,00 |     0,00 |       10,00 |
+| 63030 | Transportkosten         |      0,00 |     5,00 |       -5,00 |
+|-------|-------------------------|-----------|----------|-------------|
+
+## Projekt AVV
+
+Einnahmen in AVV: 90 €
+Ausgaben in AVV: 75 €
+
+|-------|-------------------------|-----------|----------|-------------|
+| Konto | Name                    | Einnahmen | Ausgaben | Überschuss  |
+|-------|-------------------------|-----------|----------|-------------|
+| 63ß4ß | Veranstaltungskosten    |     90,00 |     0,00 |       90,00 |
+| 64000 | Versicherungen          |      0,00 |    75,00 |      -75,00 |
+|-------|-------------------------|-----------|----------|-------------|
+
+# Wirtschaftlicher Gesch#ftsbetrieb
+
+(ähnlich)
+
+```
+
+Hinweis:
+ - auch Konten, die auf Kosten hindeuten, können Einnahmen aufweisen,
+   etwa wegen Rückerstattungen
+ - auch Konten, die auf Einnahen hindeuten, können Ausgaben aufweisen
+
+Unter dem Bericht erscheint ein "KOPIEREN"-Button. Durch Betätigen
+wird der Bericht im Markdown-Format in die Zwischenablage kopiert.
