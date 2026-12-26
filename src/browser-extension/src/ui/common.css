@@ -175,5 +175,6 @@ input.secret { -webkit-text-security: disc; }
 .evaluation table th.num, .evaluation table td.num { text-align: right; white-space: nowrap; }
 .evaluation td.negative, .evaluation th.negative { color: var(--error); }
 .evaluation tfoot th { border-top: 2px solid var(--border); }
-.evaluation h3 { margin-top: 1.5rem; }
+.evaluation h2 { margin-top: 2rem; }
+.evaluation h3 { margin-top: 1.5rem; font-size: 0.95rem; }
 .evaluation .sums { margin: 0.5rem 0; }
