@@ -578,7 +578,8 @@ Es wird ein Beleg in easyVerein als Entwurf angelegt.
    Beleg das falsche Vorzeichen.
  - total_price: siehe unten
  - tax_rate: 0 (keine Umsatzsteuer auf Umsatzsteuer)
- - receiver: fest "FLC Frankfurter Leder Club e.V." (der Verein selbst)
+ - receiver: fest "Eigenbeleg FLC Frankfurter Leder Club e.V." (der Verein
+   selbst, als Eigenbeleg gekennzeichnet, damit den GoB entsprochen wird)
 
 Der Betrag des Belegs ist 19% des in der Mollie-Rechnung ausgewiesenen Betrags,
 kaufmännisch auf Cent gerundet, d.h. total_price wird auf diesen Wert gesetzt.

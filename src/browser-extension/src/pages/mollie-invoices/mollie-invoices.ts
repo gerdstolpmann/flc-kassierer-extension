@@ -22,6 +22,8 @@ const MOLLIE_FEES_BILLING_ACCOUNT = '68551';
 
 /** Buchungskonto (SKR 42) „19% Umsatzsteuer nach §13b“. */
 const VAT_BILLING_ACCOUNT = '38162';
+/** Empfänger des Umsatzsteuer-Belegs (Kennzeichnung als Eigenbeleg nach den GoB). */
+const VAT_RECEIPT_RECEIVER = `Eigenbeleg ${SELF_RECEIPT_RECEIVER}`;
 
 /** Steuersatz für die Umsatzsteuer nach §13b UStG (Prozent). */
 const VAT_RATE_PERCENT = 19;
@@ -206,8 +208,9 @@ async function main(): Promise<void> {
                 // der Umsatzsteuer wird als Ausgabe gebucht. Als
                 // selfIssuedReceipt hätte der Beleg das falsche Vorzeichen.
                 kind: 'revenue',
-                // Der Beleg ist an den Verein selbst gerichtet.
-                receiver: SELF_RECEIPT_RECEIVER,
+                // Der Beleg ist an den Verein selbst gerichtet; nach den GoB
+                // als Eigenbeleg gekennzeichnet.
+                receiver: VAT_RECEIPT_RECEIVER,
                 tax_rate: 0, // keine Umsatzsteuer auf die Umsatzsteuer
                 total_price: vat,
               },
