@@ -173,6 +173,11 @@ export function total(rows: Sums[]): Sums {
   return rows.reduce((t, r) => ({ income: t.income + r.income, expenses: t.expenses + r.expenses }), { income: 0, expenses: 0 });
 }
 
+/** Überschrift einer Sphäre bzw. eines Projekts darin, z.B. "1 - Ideeller Bereich", "1 - Ohne Projekt". */
+export function heading(sphere: SphereReport, name: string): string {
+  return `${sphere.id} - ${name}`;
+}
+
 /** Text einer Tabellenzelle in Markdown. */
 function cell(text: string): string {
   return text.replace(/\|/g, '\\|');
@@ -189,17 +194,19 @@ export function toMarkdown(year: string, result: EvaluationResult): string {
   ];
   const nums = (s: Sums) => [formatCents(s.income), formatCents(s.expenses), formatCents(surplus(s))];
   if (result.spheres.length === 0) out.push('Keine Buchungen.', '');
-  for (const sphere of result.spheres) {
-    out.push(`## ${sphere.name}`, '', ...sumLines('Sphäre', sphere));
+  result.spheres.forEach((sphere, index) => {
+    // Durchgehende Linie zwischen den Sphärenberichten.
+    if (index > 0) out.push('---', '');
+    out.push(`## ${heading(sphere, sphere.name)}`, '', ...sumLines('Sphäre', sphere));
     out.push('| Projekt | Einnahmen | Ausgaben | Überschuss |', '|---|--:|--:|--:|');
     for (const p of sphere.projects) out.push(`| ${[cell(p.name), ...nums(p)].join(' | ')} |`);
     out.push(`| ${['**Summe**', ...nums(total(sphere.projects)).map((n) => `**${n}**`)].join(' | ')} |`, '');
     for (const p of sphere.projects) {
-      out.push(`### ${p.name}`, '', ...sumLines(p.name, p));
+      out.push(`### ${heading(sphere, p.name)}`, '', ...sumLines(p.name, p));
       out.push('| Konto | Name | Einnahmen | Ausgaben | Überschuss |', '|---|---|--:|--:|--:|');
       for (const a of p.accounts) out.push(`| ${[a.number === undefined ? '–' : String(a.number), cell(a.name), ...nums(a)].join(' | ')} |`);
       out.push(`| ${['**Summe**', '', ...nums(total(p.accounts)).map((n) => `**${n}**`)].join(' | ')} |`, '');
     }
-  }
+  });
   return out.join('\n');
 }

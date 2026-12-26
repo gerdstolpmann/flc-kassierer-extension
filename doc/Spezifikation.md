@@ -1364,7 +1364,7 @@ Beispielsweise könnte der Bericht so aussehen:
 ```
 # Auswertung Sphäre/Projekt/Konto 2026
 
-## Ideeller Bereich
+## 1 - Ideeller Bereich
 
 Einnahmen in Sphäre: 100,00 €
 Ausgaben in Sphäre: 80,00 €
@@ -1376,7 +1376,7 @@ Ausgaben in Sphäre: 80,00 €
 | AVV | 90,00 | 75,00 | 15,00 |
 | **Summe** | **100,00** | **80,00** | **20,00** |
 
-### Ohne Projekt
+### 1 - Ohne Projekt
 
 Einnahmen in Ohne Projekt: 10,00 €
 Ausgaben in Ohne Projekt: 5,00 €
@@ -1388,7 +1388,7 @@ Ausgaben in Ohne Projekt: 5,00 €
 | 63030 | Transportkosten | 0,00 | 5,00 | -5,00 |
 | **Summe** | | **10,00** | **5,00** | **5,00** |
 
-### AVV
+### 1 - AVV
 
 Einnahmen in AVV: 90,00 €
 Ausgaben in AVV: 75,00 €
@@ -1400,7 +1400,9 @@ Ausgaben in AVV: 75,00 €
 | 64000 | Versicherungen | 0,00 | 75,00 | -75,00 |
 | **Summe** | | **90,00** | **75,00** | **15,00** |
 
-## Wirtschaftlicher Geschäftsbetrieb
+---
+
+## 2 - Vermögensverwaltung
 
 (ähnlich)
 ```
@@ -1431,6 +1433,11 @@ Umsetzung:
    alphabetisch; Konten nach Nummer.
  - Je Sphäre und Projekt wird auch der Überschuss angegeben; alle
    Tabellen haben eine Summenzeile.
+ - Die Überschriften der Sphären und der Projekte darin beginnen mit der
+   Sphärennummer, z.B. "1 - Ideeller Bereich" und "1 - Ohne Projekt".
+   Zwischen den Sphärenberichten steht eine durchgehende Linie (im
+   Markdown `---`). Auf der Seite sind die Projektüberschriften kleiner
+   als die Sphärenüberschriften.
  - Beträge mit Tausenderpunkt und zwei Nachkommastellen; negative
    Überschüsse erscheinen auf der Seite rot.
  - Auf der Seite erscheint der Bericht als formatierte Tabellen; KOPIEREN

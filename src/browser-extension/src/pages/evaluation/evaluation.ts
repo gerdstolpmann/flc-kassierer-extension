@@ -7,6 +7,7 @@ import { EasyVereinClient } from '../../api/easyverein';
 import {
   evaluate,
   formatCents,
+  heading,
   idFromUrl,
   surplus,
   toMarkdown,
@@ -125,10 +126,12 @@ function amountCells(s: Sums, tag: 'td' | 'th' = 'td'): HTMLElement[] {
 function renderReport(year: string, result: EvaluationResult): HTMLElement {
   const report = el('section', { class: 'evaluation', 'data-year': year });
   if (result.spheres.length === 0) report.append(el('p', {}, 'Keine Buchungen.'));
-  for (const sphere of result.spheres) {
+  result.spheres.forEach((sphere, index) => {
+    // Durchgehende Linie zwischen den Sphärenberichten.
+    if (index > 0) report.append(el('hr', { class: 'sphere-separator' }));
     const projectRows = sphere.projects.map((p) => el('tr', {}, el('td', {}, p.name), ...amountCells(p)));
     report.append(
-      el('h2', {}, sphere.name),
+      el('h2', {}, heading(sphere, sphere.name)),
       sumLines('Sphäre', sphere),
       el(
         'table',
@@ -141,7 +144,7 @@ function renderReport(year: string, result: EvaluationResult): HTMLElement {
     for (const p of sphere.projects) {
       const rows = p.accounts.map((a) => el('tr', {}, el('td', {}, a.number === undefined ? '–' : String(a.number)), el('td', {}, a.name), ...amountCells(a)));
       report.append(
-        el('h3', {}, p.name),
+        el('h3', {}, heading(sphere, p.name)),
         sumLines(p.name, p),
         el(
           'table',
@@ -156,7 +159,7 @@ function renderReport(year: string, result: EvaluationResult): HTMLElement {
         ),
       );
     }
-  }
+  });
   return report;
 }
 
