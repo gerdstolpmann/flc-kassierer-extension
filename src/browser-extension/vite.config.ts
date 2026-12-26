@@ -64,6 +64,7 @@ export default defineConfig(({ mode }) => {
           'email-invoices': resolve(root, 'pages/email-invoices/index.html'),
           'file-upload': resolve(root, 'pages/file-upload/index.html'),
           'self-receipt': resolve(root, 'pages/self-receipt/index.html'),
+          'pdf-preview': resolve(root, 'pages/pdf-preview/index.html'),
           'sumup-sales': resolve(root, 'pages/sumup-sales/index.html'),
           bookings: resolve(root, 'pages/bookings/index.html'),
           'mollie-invoices': resolve(root, 'pages/mollie-invoices/index.html'),

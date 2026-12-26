@@ -1270,7 +1270,9 @@ Umsetzung:
  - Der Zähler wird erhöht, sobald der Beleg in easyVerein angelegt ist,
    auch wenn danach das Hochladen des PDFs scheitert.
  - Das PDF wird als `<belegnummer>.pdf` hochgeladen.
- - Die Vorschau öffnet das PDF in einem neuen Tab im PDF-Betrachter des
-   Browsers.
+ - Die Vorschau öffnet das PDF in einem neuen Tab (Vorschauseite der
+   Erweiterung mit dem PDF-Betrachter des Browsers); die Seite der
+   Erweiterung bleibt unverändert. Die Vorschau lässt sich eine Stunde
+   lang neu laden.
  - Das Inhaltsfeld ist mit einer Vorlage vorbelegt, die die Platzhalter
    verwendet.
