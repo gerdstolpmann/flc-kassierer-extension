@@ -1438,6 +1438,14 @@ Umsetzung:
    Zwischen den Sphärenberichten steht eine durchgehende Linie (im
    Markdown `---`). Auf der Seite sind die Projektüberschriften kleiner
    als die Sphärenüberschriften.
+ - Konto 38162 (Umsatzsteuer nach §13b) wird ausgelassen: Seine Beträge
+   gehen in keine Summe ein. Unter jeder Tabelle, die Beträge dieses
+   Kontos auslässt (Projekttabelle der Sphäre und Kontentabelle des
+   Projekts), steht ein Hinweis, z.B. "Ausgelassen: Konto 38162 mit
+   Einnahme 7,32 €" bzw. "… mit Einnahme 7,32 € und Ausgabe 2,00 €".
+   Ein Projekt, das nur Buchungen auf 38162 hat, erscheint mit leerer
+   Tabelle und dem Hinweis. Das Protokoll nennt die Anzahl dieser
+   Buchungen.
  - Beträge mit Tausenderpunkt und zwei Nachkommastellen; negative
    Überschüsse erscheinen auf der Seite rot.
  - Auf der Seite erscheint der Bericht als formatierte Tabellen; KOPIEREN

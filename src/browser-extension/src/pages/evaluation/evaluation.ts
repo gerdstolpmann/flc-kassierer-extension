@@ -9,6 +9,7 @@ import {
   formatCents,
   heading,
   idFromUrl,
+  omissionNotes,
   surplus,
   toMarkdown,
   total,
@@ -85,6 +86,7 @@ async function main(): Promise<void> {
       log.info(
         `${result.counted} Buchungen ausgewertet; ausgelassen: ${result.cancelled} storniert bzw. Storno, ` +
           `${result.transit} auf Zahlungsverkehrs- und Verrechnungskonten` +
+          (result.omittedAccount ? `, ${result.omittedAccount} auf ausgelassenen Konten (Hinweise im Bericht)` : '') +
           (result.deleted ? `, ${result.deleted} gelöscht` : '') +
           '.',
       );
@@ -140,6 +142,7 @@ function renderReport(year: string, result: EvaluationResult): HTMLElement {
         el('tbody', {}, ...projectRows),
         el('tfoot', {}, el('tr', {}, el('th', {}, 'Summe'), ...amountCells(total(sphere.projects), 'th'))),
       ),
+      ...omissionNotes(sphere.omitted).map((note) => el('p', { class: 'omitted' }, note)),
     );
     for (const p of sphere.projects) {
       const rows = p.accounts.map((a) => el('tr', {}, el('td', {}, a.number === undefined ? '–' : String(a.number)), el('td', {}, a.name), ...amountCells(a)));
@@ -157,6 +160,7 @@ function renderReport(year: string, result: EvaluationResult): HTMLElement {
           el('tbody', {}, ...rows),
           el('tfoot', {}, el('tr', {}, el('th', {}, 'Summe'), el('th', {}), ...amountCells(total(p.accounts), 'th'))),
         ),
+        ...omissionNotes(p.omitted).map((note) => el('p', { class: 'omitted' }, note)),
       );
     }
   });
