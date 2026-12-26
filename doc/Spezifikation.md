@@ -1276,3 +1276,25 @@ Umsetzung:
    lang neu laden.
  - Das Inhaltsfeld ist mit einer Vorlage vorbelegt, die die Platzhalter
    verwendet.
+
+## Zusatzfunktion Vorlagen
+
+Eine Vorlage für den Eigenbeleg besteht aus:
+ - Titel
+ - Beschreibung
+ - Dokumenteninhalt im Markdown-Format
+ 
+Eine Vorlage kann gespeichert werden, indem auf den Knopf "VORLAGE
+SPEICHERN" gedrückt wird. Dies speichert die in den Feldern Titel,
+Beschreibung und Dokumenteninhalt vorhandenen Werte.  Der Titel wird
+als Primärschlüssel verwendet, d.h. wenn es bereits eine Vorlage mit
+dem Titel gibt, wird diese überschrieben.
+
+Ein Dropdown-Menü listet die Titel aller gespeicherten Vorlagen und
+enthält auch das neutrale Element "(keine)" solange noch nichts
+ausgewählt worden ist. Durch Auswahl eines Elements wird die Vorlage
+geladen.
+
+Es gibt auch einen Knopf "VORLAGE LÖSCHEN". Dies löscht die im Feld
+Title genannte Vorlange (soweit existent).
+ 
