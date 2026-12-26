@@ -113,6 +113,11 @@ Außerdem:
    ist der Schlüssel, unter dem Thunderbird das Schlagwort als IMAP-Keyword
    speichert (für das Schlagwort "ERLEDIGT" meist "erledigt"). Leer heißt:
    kein Schlagwort setzen.
+ - Briefbogen für die Belegerzeugung (PDF, höchstens 2 MB) und die Ränder
+   des Textbereichs in cm (oben, rechts, unten, links; vorgeschlagen 4,5 /
+   2 / 2,5 / 2,5). Siehe [Belegerzeugung](Belegerzeugung.md). Der
+   Briefbogen kann gelöscht werden. "Probeseite anzeigen" erzeugt mit den
+   eingegebenen (auch noch nicht gespeicherten) Werten eine Beispielseite.
 
 # Generelles Layout der Funktions-Unterseiten
 
@@ -1202,3 +1207,70 @@ Vor dem Anlegen wird geprüft, ob es die gewählten Buchungskonten und
 Projekte in easyVerein gibt. Angelegt werden alle Zeilen der Tabelle, die
 nicht schon vorhanden sind; nach dem Anlegen steht im Status
 "✓ angelegt", und die Zeile kann nicht mehr geändert werden.
+
+# Unterseite "Freier Eigenbeleg"
+
+Für diese Unterseite wird das easyVerein-Token benötigt.  Für den
+Mandant muss ein PDF-Briefkopf und sowie die Ränder des Textbereichs
+(in cm) hinterlegt sein.
+
+Es soll ein PDF-Eigenbeleg erzeugt werden mit beliebig einzugebenden
+Metadaten (außer Belegnummer) und mit beliebigem Dokumentinhalt, der
+vom Benutzer im Markdown-Format angegeben wird.
+
+Die Belegerzeugung findet statt wie in [Belegerzeugung](Belegerzeugung.md)
+beschrieben.
+
+Die Metadaten sind:
+ - Belegdatum: vorbelegt auf das heutige Datum
+ - Belegnummer: wie in "Belegerzeugung" beschrieben automatisch generiert
+ - Titel: einzeilger Freitext
+ - Beschreibung: einzeiliger Freitext
+ - Effektiver Betrag in Euro (auch negative Werte möglich)
+ 
+Der Dokumenteninhalt wird in einem mehrzeiligen Freitextfeld angegeben.
+Es können Platzhalter verwendet werden:
+ - %belegdatum% wird durch das Belegdatum ersetzt
+ - %belegnummer% wird durch die Belegnummer ersetzt
+ - %titel% wird durch den Titel ersetzt
+ - %beschreibung% wird durch die Beschreibung ersetzt
+ - %betrag% wird durch den Betrag ersetzt (mit Komma als Dezimalseparator und
+   fest zwei Nachkommastellen, ohne Währung)
+ - %absbetrag% wird durch den Absolutwert des Betrags ersetzt (gleiche
+   Formatierung)
+   
+Die Platzhalter werden unterhalb der Eingabefelder in einem rollbaren
+Bereich beschrieben.
+
+Es gibt zwei Knöpfe: "VORSCHAU" und "LOS". Beim Klicken auf "VORSCHAU"
+wird das PDF erzeugt und in einem externen Betrachter angezeigt.
+
+Bei "LOS" wird der Beleg nach easyVerein hochgeladen:
+ - date: das Belegdatum
+ - description: der Titel
+ - gross: true
+ - inv_number: Belegnummer
+ - ref_number: bleibt leer
+ - is_draft: true
+ - is_receipt: true
+ - kind: "revenue" oder "expense", je nach Vorzeichen des effektiven Betrags
+ - receiver: "Eigenbeleg FLC Frankfurter Leder Club e.V."
+ - total_price: der Absolutwert des Betrags
+ - tax_rate: 0 (keine Steuerberechnung)
+
+Außerdem wird eine Belegzeile hinzugefügt, mit Titel, Beschreibung und dem
+Absolutwert des Betrags.
+
+Umsetzung:
+ - Neben dem Belegdatum wird die nächste Belegnummer angezeigt; vergeben
+   wird sie erst bei "LOS". Die Vorschau zeigt diese Nummer.
+ - Vor dem Anlegen wird geprüft, ob es die Nummer in easyVerein schon gibt
+   (z.B. weil der Mandant neu angelegt wurde); dann wird sie übersprungen
+   (mit Warnung im Protokoll) und die nächste genommen.
+ - Der Zähler wird erhöht, sobald der Beleg in easyVerein angelegt ist,
+   auch wenn danach das Hochladen des PDFs scheitert.
+ - Das PDF wird als `<belegnummer>.pdf` hochgeladen.
+ - Die Vorschau öffnet das PDF in einem neuen Tab im PDF-Betrachter des
+   Browsers.
+ - Das Inhaltsfeld ist mit einer Vorlage vorbelegt, die die Platzhalter
+   verwendet.

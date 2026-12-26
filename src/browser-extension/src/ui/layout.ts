@@ -19,6 +19,7 @@ export const PAGES: readonly PageLink[] = [
   { id: 'bookings', title: 'Buchungen', path: 'pages/bookings/index.html' },
   { id: 'email-invoices', title: 'E-Mail-Rechnungen hochladen', path: 'pages/email-invoices/index.html' },
   { id: 'file-upload', title: 'Dateien hochladen', path: 'pages/file-upload/index.html' },
+  { id: 'self-receipt', title: 'Freier Eigenbeleg', path: 'pages/self-receipt/index.html' },
   { id: 'mollie-invoices', title: 'Mollie-Rechnungen holen', path: 'pages/mollie-invoices/index.html' },
   { id: 'mollie-settlements', title: 'Mollie-Auszahlungsberichte holen', path: 'pages/mollie-settlements/index.html' },
   { id: 'pretix-tickets', title: 'Tickets holen', path: 'pages/pretix-tickets/index.html' },
