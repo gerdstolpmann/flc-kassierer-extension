@@ -175,5 +175,8 @@ input.secret { -webkit-text-security: disc; }
 .evaluation table th.num, .evaluation table td.num { text-align: right; white-space: nowrap; }
 .evaluation td.negative, .evaluation th.negative { color: var(--error); }
 .evaluation tfoot th { border-top: 2px solid var(--border); }
-.evaluation h3 { margin-top: 1.5rem; }
+.evaluation h2 { margin-top: 1.5rem; }
+.evaluation hr.sphere-separator { border: 0; border-top: 2px solid var(--fg); margin: 2.5rem 0 0; }
+.evaluation h3 { margin-top: 1.5rem; font-size: 0.95rem; }
 .evaluation .sums { margin: 0.5rem 0; }
+.evaluation .omitted { margin: -0.5rem 0 1rem; font-size: 0.85rem; color: var(--muted); font-style: italic; }

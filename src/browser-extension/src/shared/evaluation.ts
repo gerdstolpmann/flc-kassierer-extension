@@ -19,6 +19,13 @@ export function isTransitAccount(number: number): boolean {
   return number >= 14000 && number <= 16999;
 }
 
+/**
+ * Konten, die nicht in die Summen eingehen; unter jeder betroffenen
+ * Tabelle steht ein Hinweis mit den ausgelassenen Beträgen.
+ * 38162: Umsatzsteuer nach §13b.
+ */
+export const OMITTED_ACCOUNTS: readonly number[] = [38162];
+
 export interface Sums {
   /** Summe der positiven Beträge (Cent). */
   income: number;
@@ -37,12 +44,20 @@ export interface ProjectReport extends Sums {
   id?: number;
   name: string;
   accounts: AccountRow[];
+  /** Ausgelassene Konten (OMITTED_ACCOUNTS) mit ihren Beträgen, nach Nummer. */
+  omitted: OmittedAccount[];
+}
+
+export interface OmittedAccount extends Sums {
+  number: number;
 }
 
 export interface SphereReport extends Sums {
   id: number;
   name: string;
   projects: ProjectReport[];
+  /** Ausgelassene Konten (OMITTED_ACCOUNTS) mit ihren Beträgen, nach Nummer. */
+  omitted: OmittedAccount[];
 }
 
 export interface EvaluationInput {
@@ -61,6 +76,8 @@ export interface EvaluationResult {
   cancelled: number;
   /** Ausgelassen: Zahlungsverkehrs- und Verrechnungskonten. */
   transit: number;
+  /** Ausgelassen: Buchungen auf OMITTED_ACCOUNTS (mit Hinweis im Bericht). */
+  omittedAccount: number;
   /** Ausgelassen: gelöschte Buchungen (Papierkorb). */
   deleted: number;
   /** Buchungen mit unbekannter Sphäre (als Sammelposten gezählt). */
@@ -80,13 +97,34 @@ export function parseCents(amount: string | number): number {
   return Math.round(n * 100);
 }
 
+function addOmitted(list: OmittedAccount[], number: number, cents: number): void {
+  let entry = list.find((o) => o.number === number);
+  if (!entry) {
+    entry = { number, income: 0, expenses: 0 };
+    list.push(entry);
+    list.sort((a, b) => a.number - b.number);
+  }
+  add(entry, cents);
+}
+
+/** Hinweise zu ausgelassenen Konten, z.B. "Ausgelassen: Konto 38162 mit Einnahme 7,32 €". */
+export function omissionNotes(omitted: OmittedAccount[]): string[] {
+  return omitted.map((o) => {
+    const parts = [
+      ...(o.income ? [`Einnahme ${formatCents(o.income)} €`] : []),
+      ...(o.expenses ? [`Ausgabe ${formatCents(o.expenses)} €`] : []),
+    ];
+    return `Ausgelassen: Konto ${o.number} mit ${parts.length ? parts.join(' und ') : 'Betrag 0,00 €'}`;
+  });
+}
+
 function add(target: Sums, cents: number): void {
   if (cents > 0) target.income += cents;
   else target.expenses -= cents;
 }
 
 export function evaluate(input: EvaluationInput): EvaluationResult {
-  const result: EvaluationResult = { spheres: [], counted: 0, cancelled: 0, transit: 0, deleted: 0, unknownSphere: 0 };
+  const result: EvaluationResult = { spheres: [], counted: 0, cancelled: 0, transit: 0, omittedAccount: 0, deleted: 0, unknownSphere: 0 };
   const spheres = new Map<number, SphereReport>();
   const projectsOf = new Map<SphereReport, Map<number | undefined, ProjectReport>>();
   const accountsOf = new Map<ProjectReport, Map<number | undefined, AccountRow>>();
@@ -107,7 +145,9 @@ export function evaluate(input: EvaluationInput): EvaluationResult {
       result.transit++;
       continue;
     }
-    result.counted++;
+    const omit = account !== undefined && OMITTED_ACCOUNTS.includes(account.number);
+    if (omit) result.omittedAccount++;
+    else result.counted++;
     const cents = parseCents(b.amount);
 
     let sphereId = b.sphere ?? 9;
@@ -117,7 +157,7 @@ export function evaluate(input: EvaluationInput): EvaluationResult {
     }
     let sphere = spheres.get(sphereId);
     if (!sphere) {
-      sphere = { id: sphereId, name: EVALUATION_SPHERES.find((s) => s.id === sphereId)!.name, income: 0, expenses: 0, projects: [] };
+      sphere = { id: sphereId, name: EVALUATION_SPHERES.find((s) => s.id === sphereId)!.name, income: 0, expenses: 0, projects: [], omitted: [] };
       spheres.set(sphereId, sphere);
       projectsOf.set(sphere, new Map());
     }
@@ -126,9 +166,15 @@ export function evaluate(input: EvaluationInput): EvaluationResult {
     let project = projects.get(projectId);
     if (!project) {
       const name = projectId === undefined ? 'Ohne Projekt' : (input.projects.get(projectId) ?? `Projekt ${projectId}`);
-      project = { id: projectId, name, income: 0, expenses: 0, accounts: [] };
+      project = { id: projectId, name, income: 0, expenses: 0, accounts: [], omitted: [] };
       projects.set(projectId, project);
       accountsOf.set(project, new Map());
+    }
+    if (omit) {
+      // Nicht in die Summen, nur in den Hinweis unter den Tabellen.
+      addOmitted(sphere.omitted, account.number, cents);
+      addOmitted(project.omitted, account.number, cents);
+      continue;
     }
     const accounts = accountsOf.get(project)!;
     const accountKey = account?.number;
@@ -173,6 +219,11 @@ export function total(rows: Sums[]): Sums {
   return rows.reduce((t, r) => ({ income: t.income + r.income, expenses: t.expenses + r.expenses }), { income: 0, expenses: 0 });
 }
 
+/** Überschrift einer Sphäre bzw. eines Projekts darin, z.B. "1 - Ideeller Bereich", "1 - Ohne Projekt". */
+export function heading(sphere: SphereReport, name: string): string {
+  return `${sphere.id} - ${name}`;
+}
+
 /** Text einer Tabellenzelle in Markdown. */
 function cell(text: string): string {
   return text.replace(/\|/g, '\\|');
@@ -189,17 +240,21 @@ export function toMarkdown(year: string, result: EvaluationResult): string {
   ];
   const nums = (s: Sums) => [formatCents(s.income), formatCents(s.expenses), formatCents(surplus(s))];
   if (result.spheres.length === 0) out.push('Keine Buchungen.', '');
-  for (const sphere of result.spheres) {
-    out.push(`## ${sphere.name}`, '', ...sumLines('Sphäre', sphere));
+  result.spheres.forEach((sphere, index) => {
+    // Durchgehende Linie zwischen den Sphärenberichten.
+    if (index > 0) out.push('---', '');
+    out.push(`## ${heading(sphere, sphere.name)}`, '', ...sumLines('Sphäre', sphere));
     out.push('| Projekt | Einnahmen | Ausgaben | Überschuss |', '|---|--:|--:|--:|');
     for (const p of sphere.projects) out.push(`| ${[cell(p.name), ...nums(p)].join(' | ')} |`);
     out.push(`| ${['**Summe**', ...nums(total(sphere.projects)).map((n) => `**${n}**`)].join(' | ')} |`, '');
+    for (const note of omissionNotes(sphere.omitted)) out.push(note, '');
     for (const p of sphere.projects) {
-      out.push(`### ${p.name}`, '', ...sumLines(p.name, p));
+      out.push(`### ${heading(sphere, p.name)}`, '', ...sumLines(p.name, p));
       out.push('| Konto | Name | Einnahmen | Ausgaben | Überschuss |', '|---|---|--:|--:|--:|');
       for (const a of p.accounts) out.push(`| ${[a.number === undefined ? '–' : String(a.number), cell(a.name), ...nums(a)].join(' | ')} |`);
       out.push(`| ${['**Summe**', '', ...nums(total(p.accounts)).map((n) => `**${n}**`)].join(' | ')} |`, '');
+      for (const note of omissionNotes(p.omitted)) out.push(note, '');
     }
-  }
+  });
   return out.join('\n');
 }

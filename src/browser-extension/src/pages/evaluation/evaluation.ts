@@ -7,7 +7,9 @@ import { EasyVereinClient } from '../../api/easyverein';
 import {
   evaluate,
   formatCents,
+  heading,
   idFromUrl,
+  omissionNotes,
   surplus,
   toMarkdown,
   total,
@@ -84,6 +86,7 @@ async function main(): Promise<void> {
       log.info(
         `${result.counted} Buchungen ausgewertet; ausgelassen: ${result.cancelled} storniert bzw. Storno, ` +
           `${result.transit} auf Zahlungsverkehrs- und Verrechnungskonten` +
+          (result.omittedAccount ? `, ${result.omittedAccount} auf ausgelassenen Konten (Hinweise im Bericht)` : '') +
           (result.deleted ? `, ${result.deleted} gelöscht` : '') +
           '.',
       );
@@ -125,10 +128,12 @@ function amountCells(s: Sums, tag: 'td' | 'th' = 'td'): HTMLElement[] {
 function renderReport(year: string, result: EvaluationResult): HTMLElement {
   const report = el('section', { class: 'evaluation', 'data-year': year });
   if (result.spheres.length === 0) report.append(el('p', {}, 'Keine Buchungen.'));
-  for (const sphere of result.spheres) {
+  result.spheres.forEach((sphere, index) => {
+    // Durchgehende Linie zwischen den Sphärenberichten.
+    if (index > 0) report.append(el('hr', { class: 'sphere-separator' }));
     const projectRows = sphere.projects.map((p) => el('tr', {}, el('td', {}, p.name), ...amountCells(p)));
     report.append(
-      el('h2', {}, sphere.name),
+      el('h2', {}, heading(sphere, sphere.name)),
       sumLines('Sphäre', sphere),
       el(
         'table',
@@ -137,11 +142,12 @@ function renderReport(year: string, result: EvaluationResult): HTMLElement {
         el('tbody', {}, ...projectRows),
         el('tfoot', {}, el('tr', {}, el('th', {}, 'Summe'), ...amountCells(total(sphere.projects), 'th'))),
       ),
+      ...omissionNotes(sphere.omitted).map((note) => el('p', { class: 'omitted' }, note)),
     );
     for (const p of sphere.projects) {
       const rows = p.accounts.map((a) => el('tr', {}, el('td', {}, a.number === undefined ? '–' : String(a.number)), el('td', {}, a.name), ...amountCells(a)));
       report.append(
-        el('h3', {}, p.name),
+        el('h3', {}, heading(sphere, p.name)),
         sumLines(p.name, p),
         el(
           'table',
@@ -154,9 +160,10 @@ function renderReport(year: string, result: EvaluationResult): HTMLElement {
           el('tbody', {}, ...rows),
           el('tfoot', {}, el('tr', {}, el('th', {}, 'Summe'), el('th', {}), ...amountCells(total(p.accounts), 'th'))),
         ),
+        ...omissionNotes(p.omitted).map((note) => el('p', { class: 'omitted' }, note)),
       );
     }
-  }
+  });
   return report;
 }
 
