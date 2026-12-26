@@ -1438,3 +1438,7 @@ Umsetzung:
  - Die Buchungen verweisen per ID auf Buchungskonto und Projekt; Namen und
    Kontonummern werden dazu aus easyVerein geladen (Buchungskonten des
    SKR 42, andere einzeln).
+ - Listen aus easyVerein werden seitenweise geholt (je 100 Einträge,
+   höchstens 1000 Seiten). Gibt es mehr Seiten, bricht die Seite mit
+   einer Fehlermeldung ab, statt mit unvollständigen Daten zu rechnen
+   (gilt für alle Seiten, die Listen aus easyVerein holen).

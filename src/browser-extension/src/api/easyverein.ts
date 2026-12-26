@@ -15,6 +15,9 @@ const BASE_URL = 'https://easyverein.com/api/v3.0';
 /** Empfänger (receiver) eines Eigenbelegs (selfIssuedReceipt): der Verein selbst. */
 export const SELF_RECEIPT_RECEIVER = 'FLC Frankfurter Leder Club e.V.';
 
+/** Höchstzahl der Seiten (je 100 Einträge), die listAll holt. */
+const MAX_PAGES = 1000;
+
 /** Name des Formularfelds für das Belegbild beim PATCH auf eine Rechnung. */
 const INVOICE_FILE_FIELD = 'path';
 
@@ -180,12 +183,20 @@ export class EasyVereinClient {
 
   /**
    * Holt eine Liste vollständig, indem den Links "next" der Antworten
-   * gefolgt wird (bis zu 100 Einträge pro Seite).
+   * gefolgt wird (bis zu 100 Einträge pro Seite). Gibt es mehr als
+   * MAX_PAGES Seiten, bricht sie mit einem Fehler ab, statt eine
+   * unvollständige Liste zu liefern.
    */
   private async listAll<T>(path: string): Promise<T[]> {
     const result: T[] = [];
     let url: string | null = `${BASE_URL}${path}${path.includes('?') ? '&' : '?'}limit=100`;
-    for (let page = 0; url && page < 1000; page++) {
+    for (let page = 0; url; page++) {
+      if (page >= MAX_PAGES) {
+        throw new Error(
+          `easyVerein liefert mehr als ${MAX_PAGES} Seiten; geholt wurden nur die ersten ${result.length} Einträge. ` +
+            'Die Liste wäre unvollständig, daher wird abgebrochen.',
+        );
+      }
       if (!url.startsWith(`${BASE_URL}/`)) throw new Error(`Unerwarteter Link von easyVerein: ${url}`);
       const res = await request({ url, headers: this.headers() });
       const body = res.body as { results?: unknown; next?: unknown } | null;
