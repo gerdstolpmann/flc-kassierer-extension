@@ -1309,3 +1309,136 @@ Umsetzung:
  - Vor dem Löschen wird nachgefragt. Wird die ausgewählte Vorlage
    gelöscht, steht das Dropdown wieder auf "(keine)".
  
+# Unterseite "Auswertung Sphäre/Projekt/Konto"
+
+Hierfür wird das easyVerein-Token benötigt.
+
+Der Auftrag wird angegeben, indem ein Geschäftsjahr eingegeben wird.
+Mögliche Geschäftsjahre sind 2026 und die folgenden Jahre bis zum
+Jahr, indem die Seite aufgerufen wird.
+
+Nach dem Drücken des "LOS"-Buttons werden die Buchungsdaten aus easyVerein
+abgerufen, die in das Jahr fallen und wie folgt aggregiert. Dabei entsteht
+ein strukturierter Bericht mit drei Schachtelebenen:
+ - Sphäre
+ - Projekt
+ - Buchungskonto
+
+Hierbei steht S für die Menge der im Geschäftsjahr vorkommenden Sphären.
+P(s) steht für die im Geschäftsjahr und Sphäre s ∈ S vorkommenden Projekte,
+wobei auch "ohne Projekt" als ein Element hinzukommt. K(p,s) steht für
+die im Geschäftsjahr vorkommenden Buchungskonten, die eine Zuordnung zu
+dem Projekt aus p ∈ P(s) und der Sphäre s ∈ S haben.
+
+Für jede Sphäre s ∈ S soll ein Sphärenbericht angefertigt werden. Die
+Sphärenberichte werden untereinander ausgegeben.
+
+Ein Sphärenbericht für s sieht so aus:
+ - Einnahmen in Sphäre: die Summe aller positiven Beträge in Buchungen
+   mit Zuordnung zu s
+ - Ausgaben in Sphäre: der Absolutwert der Summe aller negativen Beträge
+   in Buchungen mit Zuordnung zu s
+ - Tabelle mit Projektergebnissen für alle Projekte p ∈ P(s)
+ - Liste mit Projektberichten für alle Projekte p ∈ P(s). Diese werden
+   untereinander ausgegeben.
+
+Die Tabelle mit Projektergebissen enthält Zeilen für die Projekte
+p ∈ P(s), und aggregiert jeweils Einnahmen und Ausgaben. Der Überschuss
+wird auch angegeben (Einnahme minus Ausgabe).
+
+Ein Projektbericht für s und p sieht so aus:
+ - Einnahmen in Projekt: die Summe aller positiven Beträge in Buchungen
+   mit Zuordnung zu s und p
+ - Ausgaben in Projekt: der Absolutwert der Summe aller negativen Beträge
+   in Buchungen mit Zuordnung zu s und p
+ - Tabelle mit Kontenberichten für alle Konten k ∈ K(p,s)
+
+Ein Kontobericht für s, p und k sieht so aus:
+ - Einnahmen in Konto: die Summe aller positiven Beträge in Buchungen
+   mit Zuordnung zu s, p und k
+ - Ausgaben in Konto: der Absolutwert der Summe aller negativen Beträge
+   in Buchungen mit Zuordnung zu s, p und k
+ - Überschuss: Einnahmen minus Ausgaben
+
+Beispielsweise könnte der Bericht so aussehen:
+```
+# Auswertung Sphäre/Projekt/Konto 2026
+
+## Ideeller Bereich
+
+Einnahmen in Sphäre: 100,00 €
+Ausgaben in Sphäre: 80,00 €
+Überschuss in Sphäre: 20,00 €
+
+| Projekt | Einnahmen | Ausgaben | Überschuss |
+|---|--:|--:|--:|
+| Ohne Projekt | 10,00 | 5,00 | 5,00 |
+| AVV | 90,00 | 75,00 | 15,00 |
+| **Summe** | **100,00** | **80,00** | **20,00** |
+
+### Ohne Projekt
+
+Einnahmen in Ohne Projekt: 10,00 €
+Ausgaben in Ohne Projekt: 5,00 €
+Überschuss in Ohne Projekt: 5,00 €
+
+| Konto | Name | Einnahmen | Ausgaben | Überschuss |
+|---|---|--:|--:|--:|
+| 40000 | Mitgliedsbeiträge | 10,00 | 0,00 | 10,00 |
+| 63030 | Transportkosten | 0,00 | 5,00 | -5,00 |
+| **Summe** | | **10,00** | **5,00** | **5,00** |
+
+### AVV
+
+Einnahmen in AVV: 90,00 €
+Ausgaben in AVV: 75,00 €
+Überschuss in AVV: 15,00 €
+
+| Konto | Name | Einnahmen | Ausgaben | Überschuss |
+|---|---|--:|--:|--:|
+| 63040 | Veranstaltungskosten | 90,00 | 0,00 | 90,00 |
+| 64000 | Versicherungen | 0,00 | 75,00 | -75,00 |
+| **Summe** | | **90,00** | **75,00** | **15,00** |
+
+## Wirtschaftlicher Geschäftsbetrieb
+
+(ähnlich)
+```
+
+Hinweis:
+ - auch Konten, die auf Kosten hindeuten, können Einnahmen aufweisen,
+   etwa wegen Rückerstattungen
+ - auch Konten, die auf Einnahen hindeuten, können Ausgaben aufweisen
+
+Unter dem Bericht erscheint ein "KOPIEREN"-Button. Durch Betätigen
+wird der Bericht im Markdown-Format in die Zwischenablage kopiert.
+
+Umsetzung:
+ - In der Navigation heißt die Seite "Auswertung".
+ - Geschäftsjahr ist das Kalenderjahr (1.1. bis 31.12. einschließlich);
+   Auswahl in einem Dropdown, vorbelegt mit dem aktuellen Jahr.
+ - Ausgelassen werden stornierte Buchungen und die Stornobuchungen
+   (Felder `cancellation` bzw. `cancels` gesetzt), Buchungen auf den
+   Zahlungsverkehrs- und Verrechnungskonten 14000 bis 16999 sowie
+   gelöschte Buchungen (`delete_after_date` gesetzt). Das Protokoll nennt
+   die Anzahlen.
+ - Buchungen ohne Buchungskonto erscheinen in der Zeile "ohne Konto"
+   (Kontonummer "–", am Ende der Tabelle). Buchungen ohne Sphäre oder mit
+   unbekannter Sphäre zählen als Sammelposten (unbekannte mit Warnung).
+ - Reihenfolge: Sphären 1, 2, 4, 41, 9 (Namen: Ideeller Bereich,
+   Vermögensverwaltung, Wirtschaftlicher Geschäftsbetrieb, Liebhaberei,
+   Sammelposten (nicht zugeordnet)); Projekte "Ohne Projekt" zuerst, dann
+   alphabetisch; Konten nach Nummer.
+ - Je Sphäre und Projekt wird auch der Überschuss angegeben; alle
+   Tabellen haben eine Summenzeile.
+ - Beträge mit Tausenderpunkt und zwei Nachkommastellen; negative
+   Überschüsse erscheinen auf der Seite rot.
+ - Auf der Seite erscheint der Bericht als formatierte Tabellen; KOPIEREN
+   liefert Markdown mit Standard-Tabellen (Zahlenspalten rechtsbündig).
+ - Die Buchungen verweisen per ID auf Buchungskonto und Projekt; Namen und
+   Kontonummern werden dazu aus easyVerein geladen (Buchungskonten des
+   SKR 42, andere einzeln).
+ - Listen aus easyVerein werden seitenweise geholt (je 100 Einträge,
+   höchstens 1000 Seiten). Gibt es mehr Seiten, bricht die Seite mit
+   einer Fehlermeldung ab, statt mit unvollständigen Daten zu rechnen
+   (gilt für alle Seiten, die Listen aus easyVerein holen).

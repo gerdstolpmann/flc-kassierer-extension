@@ -170,3 +170,10 @@ input.secret { -webkit-text-security: disc; }
 .placeholder-help .scroll { max-height: 12rem; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem 0.75rem; }
 .placeholders { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0 0 0.5rem; }
 .placeholders dd { margin: 0; }
+
+/* Auswertung */
+.evaluation table th.num, .evaluation table td.num { text-align: right; white-space: nowrap; }
+.evaluation td.negative, .evaluation th.negative { color: var(--error); }
+.evaluation tfoot th { border-top: 2px solid var(--border); }
+.evaluation h3 { margin-top: 1.5rem; }
+.evaluation .sums { margin: 0.5rem 0; }
