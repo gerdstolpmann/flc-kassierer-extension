@@ -1362,46 +1362,47 @@ Ein Kontobericht für s, p und k sieht so aus:
 
 Beispielsweise könnte der Bericht so aussehen:
 ```
-# Ideeller Bereich
+# Auswertung Sphäre/Projekt/Konto 2026
 
-Einnahmen in Sphäre: 100 €
-Ausgaben in Sphäre: 80 €
+## Ideeller Bereich
 
-|---------------|-----------|----------|-------------|
-| Projekt       | Einnahmen | Ausgaben | Überschuss  |
-|---------------|-----------|----------|-------------|
-| Ohne Projekt  |     10,00 |     5,00 |        5,00 |
-| AVV           |     90,00 |    75,00 |       15,00 |
-|---------------|-----------|----------|-------------|
+Einnahmen in Sphäre: 100,00 €
+Ausgaben in Sphäre: 80,00 €
+Überschuss in Sphäre: 20,00 €
 
-## Ohne Projekt
+| Projekt | Einnahmen | Ausgaben | Überschuss |
+|---|--:|--:|--:|
+| Ohne Projekt | 10,00 | 5,00 | 5,00 |
+| AVV | 90,00 | 75,00 | 15,00 |
+| **Summe** | **100,00** | **80,00** | **20,00** |
 
-Einnahmen in Ohne Projekt: 10 €
-Ausgaben in Ohne Projekt: 5 €
+### Ohne Projekt
 
-|-------|-------------------------|-----------|----------|-------------|
-| Konto | Name                    | Einnahmen | Ausgaben | Überschuss  |
-|-------|-------------------------|-----------|----------|-------------|
-| 40000 | Mitgliedsbeiträge       |     10,00 |     0,00 |       10,00 |
-| 63030 | Transportkosten         |      0,00 |     5,00 |       -5,00 |
-|-------|-------------------------|-----------|----------|-------------|
+Einnahmen in Ohne Projekt: 10,00 €
+Ausgaben in Ohne Projekt: 5,00 €
+Überschuss in Ohne Projekt: 5,00 €
 
-## Projekt AVV
+| Konto | Name | Einnahmen | Ausgaben | Überschuss |
+|---|---|--:|--:|--:|
+| 40000 | Mitgliedsbeiträge | 10,00 | 0,00 | 10,00 |
+| 63030 | Transportkosten | 0,00 | 5,00 | -5,00 |
+| **Summe** | | **10,00** | **5,00** | **5,00** |
 
-Einnahmen in AVV: 90 €
-Ausgaben in AVV: 75 €
+### AVV
 
-|-------|-------------------------|-----------|----------|-------------|
-| Konto | Name                    | Einnahmen | Ausgaben | Überschuss  |
-|-------|-------------------------|-----------|----------|-------------|
-| 63ß4ß | Veranstaltungskosten    |     90,00 |     0,00 |       90,00 |
-| 64000 | Versicherungen          |      0,00 |    75,00 |      -75,00 |
-|-------|-------------------------|-----------|----------|-------------|
+Einnahmen in AVV: 90,00 €
+Ausgaben in AVV: 75,00 €
+Überschuss in AVV: 15,00 €
 
-# Wirtschaftlicher Gesch#ftsbetrieb
+| Konto | Name | Einnahmen | Ausgaben | Überschuss |
+|---|---|--:|--:|--:|
+| 63040 | Veranstaltungskosten | 90,00 | 0,00 | 90,00 |
+| 64000 | Versicherungen | 0,00 | 75,00 | -75,00 |
+| **Summe** | | **90,00** | **75,00** | **15,00** |
+
+## Wirtschaftlicher Geschäftsbetrieb
 
 (ähnlich)
-
 ```
 
 Hinweis:
@@ -1411,3 +1412,29 @@ Hinweis:
 
 Unter dem Bericht erscheint ein "KOPIEREN"-Button. Durch Betätigen
 wird der Bericht im Markdown-Format in die Zwischenablage kopiert.
+
+Umsetzung:
+ - In der Navigation heißt die Seite "Auswertung".
+ - Geschäftsjahr ist das Kalenderjahr (1.1. bis 31.12. einschließlich);
+   Auswahl in einem Dropdown, vorbelegt mit dem aktuellen Jahr.
+ - Ausgelassen werden stornierte Buchungen und die Stornobuchungen
+   (Felder `cancellation` bzw. `cancels` gesetzt), Buchungen auf den
+   Zahlungsverkehrs- und Verrechnungskonten 14000 bis 16999 sowie
+   gelöschte Buchungen (`delete_after_date` gesetzt). Das Protokoll nennt
+   die Anzahlen.
+ - Buchungen ohne Buchungskonto erscheinen in der Zeile "ohne Konto"
+   (Kontonummer "–", am Ende der Tabelle). Buchungen ohne Sphäre oder mit
+   unbekannter Sphäre zählen als Sammelposten (unbekannte mit Warnung).
+ - Reihenfolge: Sphären 1, 2, 4, 41, 9 (Namen: Ideeller Bereich,
+   Vermögensverwaltung, Wirtschaftlicher Geschäftsbetrieb, Liebhaberei,
+   Sammelposten (nicht zugeordnet)); Projekte "Ohne Projekt" zuerst, dann
+   alphabetisch; Konten nach Nummer.
+ - Je Sphäre und Projekt wird auch der Überschuss angegeben; alle
+   Tabellen haben eine Summenzeile.
+ - Beträge mit Tausenderpunkt und zwei Nachkommastellen; negative
+   Überschüsse erscheinen auf der Seite rot.
+ - Auf der Seite erscheint der Bericht als formatierte Tabellen; KOPIEREN
+   liefert Markdown mit Standard-Tabellen (Zahlenspalten rechtsbündig).
+ - Die Buchungen verweisen per ID auf Buchungskonto und Projekt; Namen und
+   Kontonummern werden dazu aus easyVerein geladen (Buchungskonten des
+   SKR 42, andere einzeln).

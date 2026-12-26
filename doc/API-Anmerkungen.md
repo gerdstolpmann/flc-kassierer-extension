@@ -337,6 +337,15 @@ Hinweis Sphären:
 
 Andere Sphären sollten nicht vorkommen.
 
+Hinweise zu den Feldern:
+ - `billing_account` und `booking_project` sind URLs mit der ID am Ende,
+   nicht mit der Kontonummer; Nummer und Name liefert
+   `/api/v3.0/billing-account` (Feld `id`).
+ - `cancels` ist bei einer Stornobuchung gesetzt, `cancellation` bei der
+   stornierten Buchung.
+ - `amount` ist eine Dezimalzahl in Textform.
+ - `sphere` kann fehlen (null), solange eine Buchung nicht zugeordnet ist.
+
 
 ## Mollie-API
 

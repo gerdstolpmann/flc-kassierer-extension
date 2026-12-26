@@ -31,6 +31,32 @@ export interface BillingAccount {
   name: string;
 }
 
+/** Buchungskonto mit ID (Buchungen verweisen per ID auf das Konto). */
+export interface BillingAccountWithId extends BillingAccount {
+  id: number;
+}
+
+/** Buchung in easyVerein (booking); nur die ausgewerteten Felder. */
+export interface EvBooking {
+  id: number;
+  /** Betrag als Dezimalzahl in Textform, z.B. "-235.00". */
+  amount: string;
+  /** ISO 8601 mit Zeitzone. */
+  date: string;
+  description: string;
+  /** URL des Buchungskontos oder null. */
+  billing_account: string | null;
+  /** URL der Abteilung bzw. des Projekts oder null. */
+  booking_project: string | null;
+  /** 1, 2, 4, 41, 9 (siehe doc/API-Anmerkungen.md) oder null. */
+  sphere: number | null;
+  /** Gesetzt, wenn dies eine Stornobuchung ist. */
+  cancels: string | null;
+  /** Gesetzt, wenn die Buchung storniert wurde. */
+  cancellation: string | null;
+  delete_after_date: string | null;
+}
+
 /** Abteilung bzw. Projekt in easyVerein (booking-project). */
 export interface BookingProject {
   id: number;
@@ -135,6 +161,23 @@ export class EasyVereinClient {
     return this.listAll<BillingAccount>('/billing-account?skr=42&number_gte=10000&number_lte=99999');
   }
 
+  /** Alle Buchungskonten des Kontenrahmens SKR 42 mit ID. */
+  async listSkr42AccountsWithId(): Promise<BillingAccountWithId[]> {
+    return this.listAll<BillingAccountWithId>('/billing-account?skr=42&number_gte=10000&number_lte=99999');
+  }
+
+  /** Ein Buchungskonto über seine URL (aus einer Buchung). */
+  async getBillingAccount(url: string): Promise<BillingAccountWithId> {
+    if (!url.replace(/^http:\/\//, 'https://').startsWith(`${BASE_URL}/billing-account/`)) throw new Error(`Unerwarteter Link von easyVerein: ${url}`);
+    const res = await request({ url: url.replace(/^http:\/\//, 'https://'), headers: this.headers() });
+    return res.body as BillingAccountWithId;
+  }
+
+  /** Alle Buchungen mit Datum von `from` bis `to` (je einschließlich, YYYY-MM-DD). */
+  async listBookings(from: string, to: string): Promise<EvBooking[]> {
+    return this.listAll<EvBooking>(`/booking?date_gt=${from}&date_lt=${to}`);
+  }
+
   /**
    * Holt eine Liste vollständig, indem den Links "next" der Antworten
    * gefolgt wird (bis zu 100 Einträge pro Seite).
@@ -142,7 +185,7 @@ export class EasyVereinClient {
   private async listAll<T>(path: string): Promise<T[]> {
     const result: T[] = [];
     let url: string | null = `${BASE_URL}${path}${path.includes('?') ? '&' : '?'}limit=100`;
-    for (let page = 0; url && page < 100; page++) {
+    for (let page = 0; url && page < 1000; page++) {
       if (!url.startsWith(`${BASE_URL}/`)) throw new Error(`Unerwarteter Link von easyVerein: ${url}`);
       const res = await request({ url, headers: this.headers() });
       const body = res.body as { results?: unknown; next?: unknown } | null;
