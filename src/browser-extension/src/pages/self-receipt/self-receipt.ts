@@ -8,6 +8,7 @@ import { formatAmount, parseAmount } from '../../shared/bookings';
 import { loadLetterheadSettings } from '../../shared/letterhead';
 import { formatReceiptNumber, markCounterUsed, nextCounter } from '../../shared/receipt-numbers';
 import { buildReceiptPdf } from '../../shared/receipt-pdf';
+import { deleteTemplate, loadTemplates, saveTemplate } from '../../shared/receipt-templates';
 import { loadSettings } from '../../shared/settings';
 import { byId, el } from '../../ui/dom';
 import { renderLayout } from '../../ui/layout';
@@ -94,9 +95,39 @@ async function main(): Promise<void> {
   date.addEventListener('change', () => void updateNumber());
   await updateNumber();
 
+  // Vorlagen: Auswahl lädt Titel, Beschreibung und Inhalt.
+  const templateSelect = el('select', { id: 'receipt-template' });
+  const saveTemplateButton = el('button', { type: 'button' }, 'VORLAGE SPEICHERN');
+  const deleteTemplateButton = el('button', { type: 'button' }, 'VORLAGE LÖSCHEN');
+  const templateStatus = el('p', { class: 'muted', hidden: true });
+  let templates = await loadTemplates();
+  const fillTemplateSelect = (selected?: string) => {
+    const known = selected !== undefined && templates.some((t) => t.title === selected);
+    templateSelect.replaceChildren(
+      // "(keine)" nur, solange keine Vorlage ausgewählt ist.
+      ...(known ? [] : [el('option', { value: '' }, '(keine)')]),
+      ...templates.map((t) => el('option', { value: t.title }, t.title)),
+    );
+    templateSelect.value = known ? selected : '';
+  };
+  const showTemplateStatus = (text: string) => {
+    templateStatus.textContent = text;
+    templateStatus.hidden = false;
+  };
+  fillTemplateSelect();
+
   const previewButton = el('button', { type: 'button' }, 'VORSCHAU');
   const taskContainer = el('div');
   app.append(
+    el(
+      'fieldset',
+      {},
+      el('legend', {}, 'Vorlage'),
+      el('div', { class: 'field' }, el('label', { for: templateSelect.id }, 'Vorlage laden'), templateSelect, el('span', {})),
+      el('p', {}, saveTemplateButton, ' ', deleteTemplateButton),
+      el('p', { class: 'muted' }, 'Eine Vorlage besteht aus Titel, Beschreibung und Inhalt. Der Titel ist ihr Name: Speichern mit einem vorhandenen Titel überschreibt diese Vorlage; Löschen löscht die Vorlage mit dem eingegebenen Titel.'),
+      templateStatus,
+    ),
     el(
       'fieldset',
       {},
@@ -185,6 +216,42 @@ async function main(): Promise<void> {
       await updateNumber();
     },
   });
+
+  templateSelect.addEventListener('change', () => {
+    const template = templates.find((t) => t.title === templateSelect.value);
+    if (!template) return;
+    title.value = template.title;
+    description.value = template.description;
+    content.value = template.markdown;
+    task.reset();
+    fillTemplateSelect(template.title);
+    showTemplateStatus(`Vorlage „${template.title}“ geladen.`);
+  });
+  saveTemplateButton.addEventListener('click', async () => {
+    const name = title.value.trim();
+    if (!name) {
+      showTemplateStatus('Bitte einen Titel eingeben; er ist der Name der Vorlage.');
+      return;
+    }
+    const existed = await saveTemplate({ title: name, description: description.value.trim(), markdown: content.value });
+    templates = await loadTemplates();
+    fillTemplateSelect(name);
+    showTemplateStatus(existed ? `Vorlage „${name}“ überschrieben.` : `Vorlage „${name}“ gespeichert.`);
+  });
+  deleteTemplateButton.addEventListener('click', async () => {
+    const name = title.value.trim();
+    if (!templates.some((t) => t.title === name)) {
+      showTemplateStatus(name ? `Es gibt keine Vorlage „${name}“.` : 'Bitte den Titel der zu löschenden Vorlage eingeben.');
+      return;
+    }
+    if (!confirm(`Vorlage „${name}“ löschen?`)) return;
+    await deleteTemplate(name);
+    templates = await loadTemplates();
+    const selected = templateSelect.value;
+    fillTemplateSelect(selected === name ? undefined : selected);
+    showTemplateStatus(`Vorlage „${name}“ gelöscht.`);
+  });
+
   // Nach einer Änderung darf ein weiterer Beleg hochgeladen werden.
   for (const input of [date, title, description, amount, content]) input.addEventListener('input', () => task.reset());
 }
