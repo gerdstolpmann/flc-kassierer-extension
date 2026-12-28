@@ -1465,6 +1465,11 @@ Umsetzung:
    Ein Projekt, das nur Buchungen auf 38162 hat, erscheint mit leerer
    Tabelle und dem Hinweis. Das Protokoll nennt die Anzahl dieser
    Buchungen.
+ - Die Kontentabelle der Sphäre steht unter der Projekttabelle. Sie fasst
+   jedes Konto über alle Projekte der Sphäre zusammen, ist wie die
+   Kontentabellen der Projekte nach Kontonummer sortiert ("ohne Konto" am
+   Ende), hat eine Summenzeile (gleich der Summenzeile der
+   Projekttabelle) und bekommt ebenfalls den Hinweis zu Konto 38162.
  - Beträge mit Tausenderpunkt und zwei Nachkommastellen; negative
    Überschüsse erscheinen auf der Seite rot.
  - Auf der Seite erscheint der Bericht als formatierte Tabellen; KOPIEREN

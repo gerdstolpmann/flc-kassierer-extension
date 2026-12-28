@@ -56,6 +56,8 @@ export interface SphereReport extends Sums {
   id: number;
   name: string;
   projects: ProjectReport[];
+  /** Alle Konten der Sphäre, über die Projekte hinweg zusammengefasst. */
+  accounts: AccountRow[];
   /** Ausgelassene Konten (OMITTED_ACCOUNTS) mit ihren Beträgen, nach Nummer. */
   omitted: OmittedAccount[];
 }
@@ -95,6 +97,11 @@ export function parseCents(amount: string | number): number {
   const n = typeof amount === 'number' ? amount : Number(amount);
   if (!Number.isFinite(n)) throw new Error(`Ungültiger Betrag in einer Buchung: ${amount}`);
   return Math.round(n * 100);
+}
+
+/** Nach Kontonummer, "ohne Konto" am Ende. */
+function sortAccounts(rows: AccountRow[]): AccountRow[] {
+  return rows.sort((a, b) => (a.number ?? Infinity) - (b.number ?? Infinity));
 }
 
 function addOmitted(list: OmittedAccount[], number: number, cents: number): void {
@@ -157,7 +164,7 @@ export function evaluate(input: EvaluationInput): EvaluationResult {
     }
     let sphere = spheres.get(sphereId);
     if (!sphere) {
-      sphere = { id: sphereId, name: EVALUATION_SPHERES.find((s) => s.id === sphereId)!.name, income: 0, expenses: 0, projects: [], omitted: [] };
+      sphere = { id: sphereId, name: EVALUATION_SPHERES.find((s) => s.id === sphereId)!.name, income: 0, expenses: 0, projects: [], accounts: [], omitted: [] };
       spheres.set(sphereId, sphere);
       projectsOf.set(sphere, new Map());
     }
@@ -195,10 +202,18 @@ export function evaluate(input: EvaluationInput): EvaluationResult {
     sphere.projects = [...projectsOf.get(sphere)!.values()].sort((a, b) =>
       a.id === undefined ? -1 : b.id === undefined ? 1 : a.name.localeCompare(b.name, 'de'),
     );
+    const sphereAccounts = new Map<number | undefined, AccountRow>();
     for (const project of sphere.projects) {
       // Nach Kontonummer, "ohne Konto" am Ende.
-      project.accounts = [...accountsOf.get(project)!.values()].sort((a, b) => (a.number ?? Infinity) - (b.number ?? Infinity));
+      project.accounts = sortAccounts([...accountsOf.get(project)!.values()]);
+      for (const a of project.accounts) {
+        const row = sphereAccounts.get(a.number) ?? { number: a.number, name: a.name, income: 0, expenses: 0 };
+        row.income += a.income;
+        row.expenses += a.expenses;
+        sphereAccounts.set(a.number, row);
+      }
     }
+    sphere.accounts = sortAccounts([...sphereAccounts.values()]);
   }
   return result;
 }
@@ -248,12 +263,17 @@ export function toMarkdown(year: string, result: EvaluationResult): string {
     for (const p of sphere.projects) out.push(`| ${[cell(p.name), ...nums(p)].join(' | ')} |`);
     out.push(`| ${['**Summe**', ...nums(total(sphere.projects)).map((n) => `**${n}**`)].join(' | ')} |`, '');
     for (const note of omissionNotes(sphere.omitted)) out.push(note, '');
+    const accountTable = (accounts: AccountRow[], omitted: OmittedAccount[]) => {
+      out.push('| Konto | Name | Einnahmen | Ausgaben | Überschuss |', '|---|---|--:|--:|--:|');
+      for (const a of accounts) out.push(`| ${[a.number === undefined ? '–' : String(a.number), cell(a.name), ...nums(a)].join(' | ')} |`);
+      out.push(`| ${['**Summe**', '', ...nums(total(accounts)).map((n) => `**${n}**`)].join(' | ')} |`, '');
+      for (const note of omissionNotes(omitted)) out.push(note, '');
+    };
+    // Alle Konten der Sphäre, unabhängig vom Projekt.
+    accountTable(sphere.accounts, sphere.omitted);
     for (const p of sphere.projects) {
       out.push(`### ${heading(sphere, p.name)}`, '', ...sumLines(p.name, p));
-      out.push('| Konto | Name | Einnahmen | Ausgaben | Überschuss |', '|---|---|--:|--:|--:|');
-      for (const a of p.accounts) out.push(`| ${[a.number === undefined ? '–' : String(a.number), cell(a.name), ...nums(a)].join(' | ')} |`);
-      out.push(`| ${['**Summe**', '', ...nums(total(p.accounts)).map((n) => `**${n}**`)].join(' | ')} |`, '');
-      for (const note of omissionNotes(p.omitted)) out.push(note, '');
+      accountTable(p.accounts, p.omitted);
     }
   });
   return out.join('\n');
