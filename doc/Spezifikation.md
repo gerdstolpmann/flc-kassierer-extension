@@ -1339,12 +1339,23 @@ Ein Sphärenbericht für s sieht so aus:
  - Ausgaben in Sphäre: der Absolutwert der Summe aller negativen Beträge
    in Buchungen mit Zuordnung zu s
  - Tabelle mit Projektergebnissen für alle Projekte p ∈ P(s)
+ - Tabelle mit Kontoberichten für alle Konten k ∈ K(p,s) und beliebigem
+   Projekt p
  - Liste mit Projektberichten für alle Projekte p ∈ P(s). Diese werden
    untereinander ausgegeben.
 
 Die Tabelle mit Projektergebissen enthält Zeilen für die Projekte
 p ∈ P(s), und aggregiert jeweils Einnahmen und Ausgaben. Der Überschuss
 wird auch angegeben (Einnahme minus Ausgabe).
+
+Die Tabelle mit Kontoberichten für s, k und beliebigem p sieht so aus:
+ - Einnahmen in Konto: die Summe aller positiven Beträge in Buchungen
+   mit Zuordnung zu s und k, wobei unerheblich ist, zu welchem Projekt
+   die Einnahme zugeordnet ist
+ - Ausgaben in Konto: der Absolutwert der Summe aller negativen Beträge
+   in Buchungen mit Zuordnung zu s und k, wobei unerheblich ist, zu
+   welchem Projekt die Einnahme zugeordnet ist
+ - Überschuss: Einnahmen minus Ausgaben
 
 Ein Projektbericht für s und p sieht so aus:
  - Einnahmen in Projekt: die Summe aller positiven Beträge in Buchungen
@@ -1375,6 +1386,14 @@ Ausgaben in Sphäre: 80,00 €
 | Ohne Projekt | 10,00 | 5,00 | 5,00 |
 | AVV | 90,00 | 75,00 | 15,00 |
 | **Summe** | **100,00** | **80,00** | **20,00** |
+
+| Konto | Name | Einnahmen | Ausgaben | Überschuss |
+|---|---|--:|--:|--:|
+| 40000 | Mitgliedsbeiträge | 10,00 | 0,00 | 10,00 |
+| 63030 | Transportkosten | 0,00 | 5,00 | -5,00 |
+| 63040 | Veranstaltungskosten | 90,00 | 0,00 | 90,00 |
+| 64000 | Versicherungen | 0,00 | 75,00 | -75,00 |
+| **Summe** | | **100,00** | **80,00** | **20,00** |
 
 ### 1 - Ohne Projekt
 
@@ -1446,6 +1465,11 @@ Umsetzung:
    Ein Projekt, das nur Buchungen auf 38162 hat, erscheint mit leerer
    Tabelle und dem Hinweis. Das Protokoll nennt die Anzahl dieser
    Buchungen.
+ - Die Kontentabelle der Sphäre steht unter der Projekttabelle. Sie fasst
+   jedes Konto über alle Projekte der Sphäre zusammen, ist wie die
+   Kontentabellen der Projekte nach Kontonummer sortiert ("ohne Konto" am
+   Ende), hat eine Summenzeile (gleich der Summenzeile der
+   Projekttabelle) und bekommt ebenfalls den Hinweis zu Konto 38162.
  - Beträge mit Tausenderpunkt und zwei Nachkommastellen; negative
    Überschüsse erscheinen auf der Seite rot.
  - Auf der Seite erscheint der Bericht als formatierte Tabellen; KOPIEREN

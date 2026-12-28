@@ -13,7 +13,9 @@ import {
   surplus,
   toMarkdown,
   total,
+  type AccountRow,
   type EvaluationResult,
+  type OmittedAccount,
   type Sums,
 } from '../../shared/evaluation';
 import { loadSettings } from '../../shared/settings';
@@ -125,6 +127,25 @@ function amountCells(s: Sums, tag: 'td' | 'th' = 'td'): HTMLElement[] {
   return [s.income, s.expenses, surplus(s)].map((v) => el(tag, { class: v < 0 ? 'num negative' : 'num' }, formatCents(v)));
 }
 
+/** Kontentabelle mit Summenzeile und Hinweisen zu ausgelassenen Konten. */
+function accountTable(accounts: AccountRow[], omitted: OmittedAccount[]): HTMLElement[] {
+  const rows = accounts.map((a) => el('tr', {}, el('td', {}, a.number === undefined ? '–' : String(a.number)), el('td', {}, a.name), ...amountCells(a)));
+  return [
+    el(
+      'table',
+      {},
+      el(
+        'thead',
+        {},
+        el('tr', {}, el('th', {}, 'Konto'), el('th', {}, 'Name'), el('th', { class: 'num' }, 'Einnahmen'), el('th', { class: 'num' }, 'Ausgaben'), el('th', { class: 'num' }, 'Überschuss')),
+      ),
+      el('tbody', {}, ...rows),
+      el('tfoot', {}, el('tr', {}, el('th', {}, 'Summe'), el('th', {}), ...amountCells(total(accounts), 'th'))),
+    ),
+    ...omissionNotes(omitted).map((note) => el('p', { class: 'omitted' }, note)),
+  ];
+}
+
 function renderReport(year: string, result: EvaluationResult): HTMLElement {
   const report = el('section', { class: 'evaluation', 'data-year': year });
   if (result.spheres.length === 0) report.append(el('p', {}, 'Keine Buchungen.'));
@@ -143,25 +164,11 @@ function renderReport(year: string, result: EvaluationResult): HTMLElement {
         el('tfoot', {}, el('tr', {}, el('th', {}, 'Summe'), ...amountCells(total(sphere.projects), 'th'))),
       ),
       ...omissionNotes(sphere.omitted).map((note) => el('p', { class: 'omitted' }, note)),
+      // Alle Konten der Sphäre, unabhängig vom Projekt.
+      ...accountTable(sphere.accounts, sphere.omitted),
     );
     for (const p of sphere.projects) {
-      const rows = p.accounts.map((a) => el('tr', {}, el('td', {}, a.number === undefined ? '–' : String(a.number)), el('td', {}, a.name), ...amountCells(a)));
-      report.append(
-        el('h3', {}, heading(sphere, p.name)),
-        sumLines(p.name, p),
-        el(
-          'table',
-          {},
-          el(
-            'thead',
-            {},
-            el('tr', {}, el('th', {}, 'Konto'), el('th', {}, 'Name'), el('th', { class: 'num' }, 'Einnahmen'), el('th', { class: 'num' }, 'Ausgaben'), el('th', { class: 'num' }, 'Überschuss')),
-          ),
-          el('tbody', {}, ...rows),
-          el('tfoot', {}, el('tr', {}, el('th', {}, 'Summe'), el('th', {}), ...amountCells(total(p.accounts), 'th'))),
-        ),
-        ...omissionNotes(p.omitted).map((note) => el('p', { class: 'omitted' }, note)),
-      );
+      report.append(el('h3', {}, heading(sphere, p.name)), sumLines(p.name, p), ...accountTable(p.accounts, p.omitted));
     }
   });
   return report;
